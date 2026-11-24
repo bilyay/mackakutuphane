@@ -1,6 +1,6 @@
 # Geliştirme yol haritası
 
-Son güncelleme: 8 Kasım 2026
+Son güncelleme: 24 Kasım 2026
 
 ## Aşama 0 — Arayüz prototipi
 
@@ -47,27 +47,32 @@ Durum: Başlangıç prototipi hazır.
 
 ## Aşama 2 — Sunucu ve veri katmanı
 
-- [ ] Teknoloji yığınını ve barındırma ortamını seçme
-- [ ] Kitap, kopya, öğrenci, kullanıcı, ödünç, istek, yorum ve işlem geçmişi veri modelini oluşturma
-- [ ] Güvenli oturum açma ve öğrenci/personel/yönetici rollerini kurma
-- [ ] Erişim denetimini sunucuda uygulama; istemci kontrollerini tek başına güvenlik sınırı saymama
-- [ ] Yedekleme, hata kaydı ve güvenli yapılandırmayı hazırlama
+Durum: İlk sürüm hazır (24 Kasım 2026). Node.js + Express + SQLite; kurulum için `docs/KURULUM.md`. Barındırma ortamı (okul bilgisayarı mı, internet sunucusu mu) Aşama 1'de kesinleşmeli.
+
+
+- [x] Teknoloji yığınını ve barındırma ortamını seçme
+- [x] Kitap, kopya, öğrenci, kullanıcı, ödünç, istek, yorum ve işlem geçmişi veri modelini oluşturma
+- [x] Güvenli oturum açma ve öğrenci/personel/yönetici rollerini kurma
+- [x] Erişim denetimini sunucuda uygulama; istemci kontrollerini tek başına güvenlik sınırı saymama
+- [x] Yedekleme, hata kaydı ve güvenli yapılandırmayı hazırlama
 
 ## Aşama 3 — Personel işlemleri
 
-- [ ] Kitap ekleme, düzenleme, arşivleme ve kopya/barkod yönetimi
-- [ ] Öğrenci arama ve kayıt yönetimi
-- [ ] Bekleyen ayırmaları izleme/iptal etme ve fiziksel teslim onayı kaydı
-- [ ] İade, gecikme ve mevcut kopya durumlarını yönetme
-- [ ] İşlem geçmişini görüntüleme
+- [x] Kitap ekleme, düzenleme, arşivleme ve kopya/barkod yönetimi
+- [x] Öğrenci arama ve kayıt yönetimi
+- [x] Bekleyen ayırmaları izleme/iptal etme ve fiziksel teslim onayı kaydı
+- [x] İade, gecikme ve mevcut kopya durumlarını yönetme
+- [x] İşlem geçmişini görüntüleme
 
 ## Aşama 4 — Öğrenci özelliklerini sunucuya bağlama
 
-- [ ] Kataloğu gerçek kitap verisine bağlama
-- [ ] Kişiye özel ödünç listesi, Çantam ve okuma listelerini sunucuda saklama
-- [ ] Ödünç durumlarını ve teslim tarihlerini öğrenciye gösterme
-- [ ] Yorum oluşturma, listeleme ve moderasyon akışını ekleme
-- [ ] Mobil ve masaüstü kullanılabilirliğini gözden geçirme
+- [x] Kataloğu gerçek kitap verisine bağlama
+- [x] Kişiye özel ödünç listesi, Çantam ve okuma listelerini sunucuda saklama
+- [x] Ödünç durumlarını ve teslim tarihlerini öğrenciye gösterme
+- [x] Yorum oluşturma, listeleme ve moderasyon akışını ekleme
+- [ ] Mobil ve masaüstü kullanılabilirliğini gerçek öğrencilerle gözden geçirme
+- [x] Otomatik API testleri (ödünç, kopya kilidi, süre dolumu, teslim/iade, yetki) ve CI iş akışı
+- [x] CSV ile toplu öğrenci yükleme ve ilk girişte zorunlu şifre değişikliği
 
 ## Aşama 5 — Kabul ve yayın
 

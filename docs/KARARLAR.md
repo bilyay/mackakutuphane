@@ -126,10 +126,22 @@ Bu dosyada ürün ve teknik kararlar, nedenleri ve durumlarıyla tutulur. Kesinl
 - **Gerekçe:** Eylem, kullanıcı kitabı bitirdiğinde kullanılacağı için görünen metin sonucu açıkça anlatır.
 - **Durum:** Kullanıcı tarafından belirlenmiş arayüz tercihi; prototipte uygulandı.
 
+## 2026-11-24 — Sunucu, veritabanı ve uygulama içi hesaplar
+
+- **Karar:** Uygulama Node.js + Express ile çalışır. Veritabanı olarak Node'un yerleşik SQLite modülü kullanılır. Aynı kod okul ağındaki bir bilgisayarda ve internet sunucusunda değişiklik yapmadan çalışır.
+- **Gerekçe:** Kütüphane bilgisayarına ayrı veritabanı veya derleme aracı kurmak gerekmez. Yedek tek bir dosyadır. Kopya kilidi veritabanı işlemleriyle güvenle uygulanır.
+- **Karar:** Hesaplar uygulama içinde tutulur. Personel öğrencileri tek tek veya CSV ile oluşturur. Geçici şifreyle açılan hesaplarda ilk girişte şifre değişikliği zorunludur. Personel hesaplarını yalnızca yönetici açar.
+- **Karar:** 24 saatlik ayırma ve kopya kilidi sunucuda uygulanır. Süresi dolan ayırmalar dakikada bir ve ilgili her istekte kapanır. Aynı kopya için veritabanında aynı anda tek etkin ayırma ve tek açık ödünç olabilir.
+- **Karar:** Öğrencinin gizliliği için yorumlarda ad "Ad S." biçiminde kısaltılır. Personel yorumları gizleyebilir; gizlenen yorum silinmez.
+- **Karar:** Keşfet listesi sunucudan on ikişer kitap olarak yüklenir. Prototipteki üçer kitaplık yükleme gerçek bir katalog için çok yavaş olurdu.
+- **Karar:** Ödünç süresi (varsayılan 15 gün), teslim alma süresi (24 saat) ve bekleyen istek sınırı (3) yönetici panelinden değiştirilebilir.
+- **Karar:** GitHub Pages yayını kaldırıldı; yerine her gönderimde testleri çalıştıran bir iş akışı eklendi. Sunucusu olmayan statik bir kopya giriş yapamaz.
+- **Durum:** Uygulandı. 15 günlük varsayılan ödünç süresi okulla netleştirilmeli.
+
 ## Açık kararlar
 
-- Okul hesabı entegrasyonu mu, uygulama içi hesap mı kullanılacak?
-- Uygulama hangi kurum sunucusunda veya barındırma ortamında çalışacak?
+- İlk sürüm uygulama içi hesapla açıldı. Okulun kimlik sistemine (ör. Google Workspace) bağlanmak gerekecek mi?
+- Uygulama okuldaki bir bilgisayarda mı, internet sunucusunda mı çalışacak? İki kurulumun verileri birbirine aktarılmadığından biri esas alınmalı.
 - Yorumlar herkese mi, giriş yapan öğrencilere mi açık olacak; moderasyonu kim yapacak?
 - Ödünç süresi, uzatma, aynı anda alınabilecek kitap sayısı ve gecikme yaklaşımı ne olacak?
 - 24 saatlik ayırma sona erince sırada bekleyen öğrenciye kopya otomatik teklif edilecek mi?

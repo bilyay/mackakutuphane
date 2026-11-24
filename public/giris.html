@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f6f5f1" />
+  <title>Giriş · Maçka Kütüphane</title>
+  <link rel="icon" type="image/svg+xml" href="images/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/panel.css?v=1" />
+</head>
+<body class="auth-body">
+  <main class="auth-layout">
+    <section class="auth-photo" aria-hidden="true">
+      <img src="images/okul_gorseli.jpg" alt="" />
+      <div class="auth-photo-shade"></div>
+      <p>Merak et.<br />Keşfet.<br /><em>Oku.</em></p>
+    </section>
+    <section class="auth-card">
+      <a class="brand auth-brand" href="giris.html"><img class="brand-logo" src="images/okul_logosu.jpg" alt="Okul logosu" /><span>maçka<span class="brand-light"> kütüphane</span></span></a>
+
+      <form id="loginForm" class="auth-form" novalidate>
+        <span class="eyebrow"><span></span> OKUL KÜTÜPHANESİ</span>
+        <h1>Hoş geldin</h1>
+        <p class="auth-intro">Öğrenciler okul numarası, görevliler kullanıcı adıyla giriş yapar.</p>
+        <label>Okul numarası veya kullanıcı adı<input id="username" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required /></label>
+        <label>Şifre<input id="password" name="password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit" class="auth-submit">Giriş yap</button>
+        <p class="auth-status" id="loginStatus" role="alert"></p>
+        <p class="auth-help">Şifreni unuttuysan kütüphane görevlisinden yeni geçici şifre iste.</p>
+      </form>
+
+      <form id="changeForm" class="auth-form" hidden novalidate>
+        <span class="eyebrow"><span></span> İLK GİRİŞ</span>
+        <h1>Yeni şifreni belirle</h1>
+        <p class="auth-intro" id="changeIntro">Hesabın geçici bir şifreyle açıldı. Devam etmek için kendine ait yeni bir şifre belirle (en az 8 karakter).</p>
+        <label>Geçici / mevcut şifre<input id="currentPassword" type="password" autocomplete="current-password" required /></label>
+        <label>Yeni şifre<input id="newPassword" type="password" minlength="8" autocomplete="new-password" required /></label>
+        <label>Yeni şifre (tekrar)<input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required /></label>
+        <button type="submit" class="auth-submit">Şifreyi kaydet ve devam et</button>
+        <p class="auth-status" id="changeStatus" role="alert"></p>
+        <button type="button" class="auth-link" id="changeLogout">Farklı hesapla giriş yap</button>
+      </form>
+    </section>
+  </main>
+  <script src="js/api.js?v=2"></script>
+  <script src="js/giris.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f6f5f1" />
+  <title>Personel Paneli · Maçka Kütüphane</title>
+  <link rel="icon" type="image/svg+xml" href="images/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/panel.css?v=1" />
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#ozet"><img class="brand-logo" src="images/okul_logosu.jpg" alt="Okul logosu" /><span>maçka<span class="brand-light"> kütüphane</span></span></a>
+    <div class="staff-badge">PERSONEL PANELİ</div>
+    <div class="side-label">İŞLEMLER</div>
+    <nav class="nav-list staff-nav" aria-label="Personel menüsü">
+      <a class="nav-item" href="#ozet" data-section="ozet"><span class="nav-icon">◫</span> Özet</a>
+      <a class="nav-item" href="#masa" data-section="masa"><span class="nav-icon">⇄</span> Ödünç masası <span class="nav-count" id="navAwaiting">0</span></a>
+      <a class="nav-item" href="#oduncler" data-section="oduncler"><span class="nav-icon">▱</span> Ödünçtekiler <span class="nav-count" id="navOverdue" hidden>0</span></a>
+      <a class="nav-item" href="#kitaplar" data-section="kitaplar"><span class="nav-icon">▤</span> Kitaplar</a>
+      <a class="nav-item" href="#ogrenciler" data-section="ogrenciler"><span class="nav-icon">☺</span> Öğrenciler</a>
+      <a class="nav-item" href="#yorumlar" data-section="yorumlar"><span class="nav-icon">✎</span> Yorumlar</a>
+      <a class="nav-item" href="#gecmis" data-section="gecmis"><span class="nav-icon">◷</span> İşlem geçmişi</a>
+      <a class="nav-item" href="#ayarlar" data-section="ayarlar"><span class="nav-icon">⚙</span> Ayarlar</a>
+    </nav>
+    <a class="sidebar-bottom" href="index.html"><span class="help-icon" aria-hidden="true">⌕</span><span class="help-copy"><b>Öğrenci görünümü</b><small>Kataloğu öğrenci gibi gör</small></span><span class="arrow" aria-hidden="true">↗</span></a>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar">
+      <div class="breadcrumb">Personel paneli <span>/</span> <b id="crumb">Özet</b></div>
+      <div class="topbar-actions">
+        <div class="user-chip"><span class="avatar" id="userAvatar"></span><span class="profile-copy"><b id="userName"></b><small id="userRole"></small></span></div>
+        <button type="button" class="btn btn-ghost btn-small" id="changePasswordBtn">Şifremi değiştir</button>
+        <button type="button" class="btn btn-ghost btn-small" id="logoutBtn">Çıkış</button>
+      </div>
+    </header>
+
+    <div class="panel-content">
+      <!-- Özet -->
+      <section class="panel-section" id="section-ozet" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> BUGÜN</span><h1>Kütüphane özeti</h1><p id="todayText"></p></div></div>
+        <div class="stat-grid" id="statGrid"></div>
+        <div class="panel-grid">
+          <div class="panel-card"><h2>Teslim bekleyen istekler</h2><p>Süresi en yakın dolacak olanlar önce.</p><div id="summaryRequests"></div></div>
+          <div class="panel-card"><h2>Gecikenler</h2><p>Son teslim tarihi geçmiş ödünçler.</p><div id="summaryOverdue"></div></div>
+        </div>
+      </section>
+
+      <!-- Ödünç masası -->
+      <section class="panel-section" id="section-masa" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> DOLAŞIM</span><h1>Ödünç masası</h1><p>Barkod okuyucu ile barkod alanına okutup Enter'a basabilirsiniz.</p></div></div>
+        <div class="panel-grid">
+          <div class="panel-card">
+            <h2>İade al</h2>
+            <p>Öğrencinin getirdiği kitabın barkodunu okutun.</p>
+            <form id="returnForm" class="inline-form" autocomplete="off">
+              <label class="field">Barkod<input id="returnBarcode" required /></label>
+              <label class="field">Kitabın durumu<select id="returnCondition"><option value="ok">Sağlam</option><option value="damaged">Hasarlı</option><option value="lost">Kayıp</option></select></label>
+              <button class="btn btn-primary" type="submit">İadeyi kaydet</button>
+            </form>
+            <div class="lookup-box" id="returnLookup"></div>
+          </div>
+          <div class="panel-card">
+            <h2>Doğrudan ödünç ver</h2>
+            <p>İsteği olmayan öğrenciye masada kitap verin. Bekleyen isteği varsa otomatik tamamlanır.</p>
+            <form id="checkoutForm" class="form-grid" autocomplete="off">
+              <label class="field">Okul no<input id="checkoutStudent" required /></label>
+              <label class="field">Barkod<input id="checkoutBarcode" required /></label>
+              <label class="field">Son teslim tarihi<input id="checkoutDue" type="date" required /></label>
+              <div class="field"><span>&nbsp;</span><button class="btn btn-primary" type="submit">Ödünç ver</button></div>
+            </form>
+            <div class="lookup-box" id="checkoutLookup"></div>
+          </div>
+        </div>
+        <div class="panel-block">
+          <div class="panel-heading"><div><h1 class="h2-like">Teslim bekleyen istekler</h1><p>Öğrenci kitabı almaya geldiğinde son teslim tarihini kontrol edip <b>Teslim et</b>'e basın.</p></div><button class="btn btn-ghost btn-small" id="refreshRequests">Yenile</button></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Öğrenci</th><th>Kitap</th><th>Barkod / Raf</th><th>Kalan süre</th><th>Son teslim</th><th></th></tr></thead><tbody id="requestRows"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- Ödünçtekiler -->
+      <section class="panel-section" id="section-oduncler" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> DOLAŞIM</span><h1>Ödünçteki kitaplar</h1></div></div>
+        <div class="toolbar-row">
+          <div class="tabs" role="tablist"><button class="tab active" data-loan-filter="open">Açık</button><button class="tab" data-loan-filter="overdue">Gecikenler</button><button class="tab" data-loan-filter="returned">İade edilenler</button></div>
+          <input type="search" id="loanSearch" placeholder="Öğrenci, kitap veya barkod ara…" />
+        </div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Öğrenci</th><th>Kitap</th><th>Barkod</th><th>Verildi</th><th id="loanDateHead">Son teslim</th><th></th></tr></thead><tbody id="loanRows"></tbody></table></div>
+      </section>
+
+      <!-- Kitaplar -->
+      <section class="panel-section" id="section-kitaplar" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> KATALOG</span><h1>Kitaplar</h1><p id="bookCount"></p></div><div class="panel-actions"><button class="btn btn-primary" id="newBookBtn">+ Yeni kitap</button></div></div>
+        <div class="toolbar-row">
+          <input type="search" id="bookSearch" placeholder="Kitap adı, yazar, ISBN ara…" />
+          <label class="check"><input type="checkbox" id="showArchived" /> Arşivdekileri göster</label>
+        </div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Kitap</th><th>Tür</th><th>Raf</th><th class="num">Rafta / Toplam</th><th></th></tr></thead><tbody id="bookRows"></tbody></table></div>
+        <div class="more-row"><button class="btn btn-ghost" id="moreBooks" hidden>Daha fazla göster</button></div>
+      </section>
+
+      <!-- Öğrenciler -->
+      <section class="panel-section" id="section-ogrenciler" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> HESAPLAR</span><h1>Öğrenciler</h1></div><div class="panel-actions"><button class="btn btn-soft" id="importBtn">CSV ile yükle</button><button class="btn btn-primary" id="newStudentBtn">+ Öğrenci ekle</button></div></div>
+        <div class="toolbar-row">
+          <input type="search" id="studentSearch" placeholder="Okul no veya ad ara…" />
+          <label class="check"><input type="checkbox" id="showInactive" /> Kapalı hesapları göster</label>
+        </div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Okul no</th><th>Ad soyad</th><th>Sınıf</th><th>Ödünç</th><th>Son giriş</th><th></th></tr></thead><tbody id="studentRows"></tbody></table></div>
+      </section>
+
+      <!-- Yorumlar -->
+      <section class="panel-section" id="section-yorumlar" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> DENETİM</span><h1>Öğrenci yorumları</h1><p>Uygunsuz yorumları gizleyebilirsiniz; gizlenen yorum öğrencilere görünmez ama kaydı silinmez.</p></div></div>
+        <div class="toolbar-row"><label class="check"><input type="checkbox" id="onlyHidden" /> Yalnızca gizlenenler</label></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Tarih</th><th>Öğrenci</th><th>Kitap</th><th>Yorum</th><th></th></tr></thead><tbody id="reviewRows"></tbody></table></div>
+      </section>
+
+      <!-- İşlem geçmişi -->
+      <section class="panel-section" id="section-gecmis" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> KAYIT</span><h1>İşlem geçmişi</h1><p>Kim, ne zaman, hangi işlemi yaptı.</p></div></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Zaman</th><th>Kullanıcı</th><th>İşlem</th><th>Ayrıntı</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+        <div class="more-row"><button class="btn btn-ghost" id="moreAudit">Daha eski kayıtlar</button></div>
+      </section>
+
+      <!-- Ayarlar -->
+      <section class="panel-section" id="section-ayarlar" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> SİSTEM</span><h1>Ayarlar</h1></div></div>
+        <div class="panel-grid">
+          <div class="panel-card">
+            <h2>Ödünç kuralları</h2>
+            <p id="settingsNote">Bu ayarları yalnızca yönetici değiştirebilir.</p>
+            <form id="settingsForm" class="form-grid">
+              <label class="field">Ödünç süresi (gün)<input id="setLoanDays" type="number" min="1" max="120" required /></label>
+              <label class="field">Teslim alma süresi (saat)<input id="setHoldHours" type="number" min="1" max="168" required /></label>
+              <label class="field">En fazla bekleyen istek<input id="setRequestLimit" type="number" min="1" max="10" required /></label>
+              <div class="field"><span>&nbsp;</span><button class="btn btn-primary" type="submit">Kaydet</button></div>
+            </form>
+            <p class="form-status" id="settingsStatus"></p>
+          </div>
+          <div class="panel-card admin-only">
+            <h2>Yedekleme</h2>
+            <p>Sunucu her gün otomatik yedek alır (<code>data/backups</code>). Önemli bir işlemden önce elle de yedek alabilirsiniz.</p>
+            <button class="btn btn-soft" id="backupBtn">Şimdi yedek al</button>
+            <p class="form-status" id="backupStatus"></p>
+          </div>
+        </div>
+        <div class="panel-block admin-only">
+          <div class="panel-heading"><div><h1 class="h2-like">Personel hesapları</h1><p>Kütüphane görevlileri ve yöneticiler.</p></div><button class="btn btn-primary" id="newStaffBtn">+ Personel ekle</button></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Kullanıcı adı</th><th>Ad soyad</th><th>Rol</th><th>Son giriş</th><th></th></tr></thead><tbody id="staffRows"></tbody></table></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="panel-dialog" id="panelDialog"><button type="button" class="dialog-close" data-close aria-label="Kapat">×</button><div id="dialogBody"></div></dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="js/api.js?v=2"></script>
+  <script src="js/personel.js?v=1"></script>
+</body>
+</html>

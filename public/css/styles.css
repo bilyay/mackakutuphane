@@ -96,3 +96,9 @@ body{font-size:15px}
 .rating-group .rating{display:inline-flex;align-items:center;line-height:1}
 .rating-group .rating b{line-height:1}
 .card-bottom{align-items:center}
+
+/* Sunucu sürümü eklemeleri */
+.toast.error{background:#8f3b30}
+.profile-menu-divider{height:1px;margin:8px 4px;background:var(--line)}
+.detail-meta{font-size:12px;color:#7d857b;margin:0 0 10px}
+.want-status{padding-top:7px;color:#ad5f55;font-size:9px}

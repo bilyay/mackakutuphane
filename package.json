@@ -1,0 +1,21 @@
+{
+  "name": "macka-kutuphane",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Maçka Mesleki ve Teknik Anadolu Lisesi kütüphane uygulaması: öğrenci kataloğu, ödünç istekleri ve personel paneli.",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch server/index.js",
+    "demo-data": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/demo-data.js",
+    "backup": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/backup.js",
+    "reset-password": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/reset-password.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"tests/**/*.test.js\""
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

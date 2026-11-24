@@ -1,6 +1,6 @@
 # Proje kapsamı
 
-Son güncelleme: 1 Kasım 2026
+Son güncelleme: 24 Kasım 2026
 
 ## Amaç
 
@@ -53,9 +53,27 @@ Lise kütüphanesindeki kitap kayıtlarını ve ödünç/iade işlemlerini düze
 - Öğrenci bilgileri için yalnızca okul akışının gerektirdiği veriler tutulur. Yorumlar yayımlanmadan önce moderasyon/şikâyet ihtiyacı değerlendirilir.
 - Öğrenci profili, yorum görünürlüğü, kitap ödünç süresi, uzatma ve gecikme kuralları okul yönetimiyle netleştirilmelidir. Kitabı teslim almak için tanınan ayırma süresi 24 saattir.
 
-## Prototip ile gerçek sistem arasındaki fark
+## Mevcut durum (24 Kasım 2026)
 
-Mevcut `app.js` 15 örnek kitap kullanır ve kullanıcı verisini aynı tarayıcıda `localStorage` ile saklar. Keşfet kataloğu ilk üç kitabı gösterir, sayfa aşağı kaydırıldıkça kısa bir animasyonun ardından üçer kitap daha yükler. Profil menüsü ödünç ve okuma bölümlerine kısayol verir. Profil sayfasında sınıf/şube, e-posta ve telefon bilgileri düzenlenebilir; şifre güncelleme prototip kaydı olarak saklanır ve gerçek okul hesabına bağlı değildir. Hatırlatma zili, aktif ödünç istekleri, yaklaşan teslim tarihleri ve gecikmeler için uygulama içi uyarılar gösterir; tarayıcı kapalıyken bildirim göndermez. Yardım alanı temel kullanım sorularını yanıtlayan bir SSS penceresi açar. Footer’da “Yıldız Teknik Üniversitesi Maçka Mesleki ve Teknik Anadolu Lisesi” adı gösterilir. İlk açılışta Çantam’da biri süresi yaklaşan, biri gecikmiş iki örnek ödünç kaydı ve Okuduklarım’da iki örnek kitap gösterilir. Kitap ayrıntı sayfasında yorumlar okunup eklenebilir, 1–5 yıldız puanı verilebilir ve ödünç isteği oluşturulabilir; katalog kartında yalnızca yorum sayısı görünür. Ayrıntıda yalnızca uygun kopya adedi gösterilir. Çantam kartlarında örnek ödünç etiketi gösterilmez. Öğrenci görünümünde ödünç seçimi 24 saatlik yerel bir ayırma ve geri sayım örneği oluşturur. Kimlik doğrulama, ortak sunucu/veritabanı, personel tarafından gerçek teslim onayı, eş zamanlı kopya kilidi, kalıcı kullanıcıya bağlı puan/yorumlar ve kurum dışı erişim henüz uygulanmamıştır. Bu nedenle prototip ayırması gerçek öğrenciler arasında kopya rezerve etmez.
+Uygulama sunucu ve veritabanıyla çalışan ilk sürüme geçti. Kurulum için `docs/KURULUM.md` dosyasına bakın.
+
+**Uygulananlar:**
+
+- Öğrenci ve personel için rol bazlı oturum açma; ilk girişte zorunlu şifre değişikliği.
+- Kitap ve fiziksel kopya (barkod) kaydı, arşivleme.
+- Sunucuda uygulanan 24 saatlik ayırma ve kopya kilidi.
+- Personelin teslim onayı, doğrudan ödünç verme, iade (sağlam, hasarlı, kayıp) ve son teslim tarihini değiştirme.
+- Gecikme listesi, CSV ile öğrenci yükleme ve yorum gizleme.
+- İşlem geçmişi, otomatik yedekleme ve yönetici ayarları.
+- Öğrenci ekranlarının (katalog, Ödünç listem, Çantam, okuma listeleri, puan ve yorum, profil, bildirimler) sunucuya bağlanması.
+
+**Henüz uygulanmayanlar:**
+
+- Okulun kimlik sistemiyle giriş.
+- E-posta veya SMS bildirimi.
+- Tarayıcı kapalıyken gönderilen anlık bildirim.
+- Sıradaki öğrenciye otomatik kopya teklifi.
+- Raporlama.
 
 ## İlk sürüm dışında
 
