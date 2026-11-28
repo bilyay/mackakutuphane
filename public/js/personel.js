@@ -13,7 +13,7 @@
     'reservation.created': 'Ödünç isteği oluşturdu', 'reservation.cancelled': 'İsteğini iptal etti',
     'reservation.staff_cancelled': 'İsteği iptal etti', 'reservation.expired': 'İsteğin süresi doldu',
     'loan.checked_out': 'Kitap teslim edildi', 'loan.returned': 'İade alındı', 'loan.due_changed': 'Son teslim tarihi değişti',
-    'book.created': 'Kitap eklendi', 'book.updated': 'Kitap güncellendi', 'book.archived': 'Kitap arşivlendi', 'book.restored': 'Kitap arşivden çıkarıldı',
+    'book.created': 'Kitap eklendi', 'book.updated': 'Kitap güncellendi', 'book.archived': 'Kitap arşivlendi', 'book.restored': 'Kitap arşivden çıkarıldı', 'book.imported': 'CSV ile kitap yüklendi',
     'copy.added': 'Kopya eklendi', 'copy.updated': 'Kopya durumu değişti',
     'user.created': 'Hesap oluşturuldu', 'user.updated': 'Hesap güncellendi', 'user.password_reset': 'Şifre sıfırlandı',
     'user.password_reset_cli': 'Şifre sıfırlandı (sunucu)', 'user.imported': 'CSV ile öğrenci yüklendi', 'user.bootstrap_admin': 'İlk yönetici oluşturuldu',
@@ -282,6 +282,49 @@
   $('showArchived').addEventListener('change', () => loadBooks());
   $('moreBooks').addEventListener('click', () => loadBooks(true));
   $('newBookBtn').addEventListener('click', () => openBookDialog(null));
+  $('bookImportBtn').addEventListener('click', openBookImportDialog);
+
+  function openBookImportDialog() {
+    openDialog(`<h2>Toplu kitap ekle</h2>
+      <p class="dialog-sub">Excel'de listeyi hazırlayıp <b>CSV (noktalı virgülle ayrılmış)</b> olarak kaydedin. İlk satır başlık olmalı; <b>kitap_adi</b> ve <b>yazar</b> zorunlu.
+      İsteğe bağlı sütunlar: tur, ozet, isbn, yayinevi, basim_yili, raf, kopya_sayisi (boşsa 1), barkod (birden çok barkodu <code>|</code> ile ayırın; boşsa otomatik verilir).
+      Katalogda aynı ISBN'li veya aynı ad ve yazarlı kitap varsa yeni kayıt açılmaz, o kitaba kopya eklenir.</p>
+      <code class="code-sample">kitap_adi;yazar;tur;isbn;raf;kopya_sayisi;barkod
+Sefiller;Victor Hugo;Roman;9789750719387;A-3;2;
+Nutuk;Mustafa Kemal Atatürk;Tarih;;B-1;;MK-100|MK-101</code>
+      <p><button type="button" class="btn btn-ghost btn-small" id="bookTemplateBtn">Örnek şablonu indir</button></p>
+      <form id="bookImportForm" class="form-grid panel-block">
+        <label class="field full">CSV dosyası<input type="file" id="bookCsvFile" accept=".csv,text/csv,text/plain" /></label>
+        <label class="field full">veya buraya yapıştırın<textarea id="bookCsvText" rows="6" placeholder="kitap_adi;yazar;tur;isbn;raf;kopya_sayisi"></textarea></label>
+        <div class="dialog-footer full"><button type="button" class="btn btn-ghost" data-close>Vazgeç</button><button class="btn btn-primary" type="submit">Yükle</button></div>
+      </form><div id="bookImportResult"></div>`, body => {
+      body.querySelector('#bookTemplateBtn').addEventListener('click', () => downloadCsv('kitap-sablonu.csv', [
+        ['kitap_adi', 'yazar', 'tur', 'ozet', 'isbn', 'yayinevi', 'basim_yili', 'raf', 'kopya_sayisi', 'barkod'],
+        ['Sefiller', 'Victor Hugo', 'Roman', '', '9789750719387', '', '2015', 'A-3', '2', ''],
+      ]));
+      body.querySelector('#bookCsvFile').addEventListener('change', async e => {
+        const file = e.target.files[0];
+        if (file) $('bookCsvText').value = await readCsvFile(file);
+      });
+      body.querySelector('#bookImportForm').addEventListener('submit', ev => {
+        ev.preventDefault();
+        const csv = $('bookCsvText').value;
+        if (!csv.trim()) { notify('Önce bir CSV dosyası seçin veya içeriği yapıştırın.', true); return; }
+        run(async () => {
+          const res = await api.post('staff/books/import', { csv });
+          $('bookImportForm').hidden = true;
+          const added = [...res.created, ...res.merged].sort((a, b) => a.line - b.line);
+          $('bookImportResult').innerHTML = `
+            <p><b>${res.created.length}</b> yeni kitap eklendi, <b>${res.merged.length}</b> satır var olan kitaba kopya olarak eklendi; toplam <b>${res.copies}</b> kopya${res.errors.length ? `, <b class="late">${res.errors.length}</b> satır atlandı` : ''}.</p>
+            ${res.errors.length ? `<ul class="result-list">${res.errors.map(er => `<li>Satır ${er.line}: ${esc(er.message)}</li>`).join('')}</ul>` : ''}
+            <div class="dialog-footer">${added.length ? '<button class="btn btn-soft" id="downloadBarcodes">Barkod listesini indir (CSV)</button>' : ''}<button class="btn btn-primary" data-close>Kapat</button></div>`;
+          $('downloadBarcodes')?.addEventListener('click', () => downloadCsv(`barkodlar-${toDateInput(Date.now())}.csv`,
+            [['kitap_adi', 'yazar', 'barkod'], ...added.flatMap(b => b.barcodes.map(code => [b.title, b.author, code]))]));
+          loadBooks();
+        }, ev.submitter);
+      });
+    });
+  }
   $('bookRows').addEventListener('click', e => { if (e.target.closest('[data-book-edit]')) openBookDialog(Number(e.target.closest('tr').dataset.id)); });
 
   function coverPicker(selected) {

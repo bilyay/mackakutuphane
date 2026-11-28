@@ -51,6 +51,17 @@ function readBookInput(body, { partial = false } = {}) {
   return book;
 }
 
+function insertBook(db, input) {
+  const id = Number(db.run(
+    `INSERT INTO books (title, author, genre, summary, isbn, publisher, publish_year, shelf, cover, search_text, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    input.title, input.author, input.genre, input.summary, input.isbn, input.publisher, input.publishYear, input.shelf,
+    1, lib.bookSearchText(input), Date.now(),
+  ).lastInsertRowid);
+  db.run('UPDATE books SET cover = ? WHERE id = ?', input.cover || ((id - 1) % 15) + 1, id);
+  return id;
+}
+
 function userSearchText(username, fullName) {
   return searchKey(username, fullName);
 }
@@ -211,18 +222,71 @@ function staffRoutes(db, auth, config) {
     const copyCount = Math.min(50, Math.max(0, Number(req.body?.copyCount ?? 1) || 0));
     const barcodes = Array.isArray(req.body?.barcodes) ? req.body.barcodes.map(b => cleanText(b, 40)).filter(Boolean) : [];
     const result = db.tx(() => {
-      const id = Number(db.run(
-        `INSERT INTO books (title, author, genre, summary, isbn, publisher, publish_year, shelf, cover, search_text, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        input.title, input.author, input.genre, input.summary, input.isbn, input.publisher, input.publishYear, input.shelf,
-        1, lib.bookSearchText(input), Date.now(),
-      ).lastInsertRowid);
-      db.run('UPDATE books SET cover = ? WHERE id = ?', input.cover || ((id - 1) % 15) + 1, id);
+      const id = insertBook(db, input);
       const copies = barcodes.length ? barcodes.map(code => addCopy(db, id, code)) : Array.from({ length: copyCount }, () => addCopy(db, id));
       audit(db, req.user.id, 'book.created', 'book', id, { title: input.title, copies: copies.length });
       return { id, copies };
     });
     res.status(201).json(result);
+  });
+
+  // CSV ile toplu kitap ekleme. Zorunlu sütunlar: kitap_adi, yazar. İsteğe bağlı: tur, ozet, isbn, yayinevi,
+  // basim_yili, raf, kopya_sayisi, barkod (birden çok barkod "|" ile ayrılır).
+  // Katalogda aynı ISBN'li ya da aynı ad+yazarlı kitap varsa yeni kayıt açılmaz, o kitaba kopya eklenir.
+  router.post('/books/import', (req, res) => {
+    const rows = parseCsv(req.body?.csv);
+    if (!rows.length) fail(400, 'CSV dosyası boş.');
+    const header = rows[0].map(h => searchKey(h).replace(/[\s.]+/g, '_'));
+    const col = (...names) => header.findIndex(h => names.includes(h));
+    const idx = {
+      title: col('kitap_adi', 'kitap', 'ad', 'adi', 'baslik', 'eser_adi', 'title'),
+      author: col('yazar', 'yazari', 'yazar_adi', 'author'),
+      genre: col('tur', 'turu', 'kategori', 'genre'),
+      summary: col('ozet', 'aciklama', 'summary'),
+      isbn: col('isbn'),
+      publisher: col('yayinevi', 'yayin_evi', 'publisher'),
+      publishYear: col('basim_yili', 'yil', 'yayin_yili', 'publish_year'),
+      shelf: col('raf', 'raf_no', 'konum', 'shelf'),
+      copyCount: col('kopya_sayisi', 'kopya', 'adet', 'copies'),
+      barcodes: col('barkod', 'barkodlar', 'barcode'),
+    };
+    if (idx.title < 0 || idx.author < 0) fail(400, 'CSV başlık satırında en az "kitap_adi" ve "yazar" sütunları olmalı.');
+    if (rows.length > 3001) fail(400, 'Tek seferde en fazla 3000 satır yüklenebilir.');
+    const created = [];
+    const merged = [];
+    const errors = [];
+    let copyTotal = 0;
+    db.tx(() => {
+      rows.slice(1).forEach((r, i) => {
+        const line = i + 2;
+        const get = k => (idx[k] >= 0 ? r[idx[k]] || '' : '');
+        // Her satır kendi kayıt noktasında çalışır; hatalı satır yarım kitap/kopya bırakmaz.
+        db.exec('SAVEPOINT book_row');
+        try {
+          const input = readBookInput({
+            title: get('title'), author: get('author'), genre: get('genre'), summary: get('summary'), isbn: get('isbn'),
+            publisher: get('publisher'), publishYear: get('publishYear'), shelf: get('shelf'),
+          });
+          const barcodes = get('barcodes').split(/[|,\s]+/).map(b => cleanText(b, 40)).filter(Boolean);
+          const rawCount = get('copyCount');
+          const count = rawCount === '' ? 1 : Number(rawCount);
+          if (!barcodes.length && (!Number.isInteger(count) || count < 0 || count > 50)) throw new Error(`Geçersiz kopya sayısı: "${rawCount}" (0-50 arası olmalı).`);
+          const existing = (input.isbn && db.get('SELECT id FROM books WHERE isbn = ? AND active = 1', input.isbn))
+            || db.get('SELECT id FROM books WHERE active = 1 AND title = ? COLLATE NOCASE AND author = ? COLLATE NOCASE', input.title, input.author);
+          const id = existing ? existing.id : insertBook(db, input);
+          const copies = barcodes.length ? barcodes.map(code => addCopy(db, id, code)) : Array.from({ length: count }, () => addCopy(db, id));
+          db.exec('RELEASE book_row');
+          const item = { line, id, title: input.title, author: input.author, barcodes: copies.map(c => c.barcode) };
+          (existing ? merged : created).push(item);
+          copyTotal += copies.length;
+        } catch (err) {
+          db.exec('ROLLBACK TO book_row; RELEASE book_row');
+          errors.push({ line, message: err.message });
+        }
+      });
+      audit(db, req.user.id, 'book.imported', 'book', null, { created: created.length, merged: merged.length, copies: copyTotal, errors: errors.length });
+    });
+    res.json({ created, merged, copies: copyTotal, errors });
   });
 
   router.put('/books/:id', (req, res) => {

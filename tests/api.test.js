@@ -90,6 +90,29 @@ test('CSV ile öğrenci yükleme (noktalı virgül, Türkçe başlık)', async (
   assert.equal(users.data.items[0].section, 'A');
 });
 
+test('CSV ile toplu kitap ekleme', async () => {
+  const csv = [
+    'Kitap Adı;Yazar;Tür;ISBN;Raf;Kopya Sayısı;Barkod',
+    'Toplu Kitap Bir;Yazar A;Roman;9780000000011;A-1;2;',
+    'Toplu Kitap İki;Yazar B;Şiir;;B-2;;TOPLU-1|TOPLU-2|TOPLU-3',
+    ';Adsız Yazar;Roman;;;;',
+    'Hatalı Barkod;Yazar C;Roman;;;;TOPLU-1',
+    'Toplu Kitap Bir;Yazar A;Roman;9780000000011;A-1;1;',
+    'Çok Kopya;Yazar D;Roman;;;99;',
+  ].join('\n');
+  const res = await admin('POST', '/staff/books/import', { csv });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.created.length, 2);
+  assert.equal(res.data.merged.length, 1);
+  assert.equal(res.data.copies, 6);
+  assert.deepEqual(res.data.errors.map(e => e.line), [4, 5, 7]);
+  // Hatalı satır yarım kitap bırakmamalı.
+  assert.equal((await admin('GET', '/staff/books?q=hatali barkod')).data.total, 0);
+  const one = await admin('GET', `/staff/books/${res.data.created[0].id}`);
+  assert.equal(one.data.copies.length, 3);
+  assert.equal((await admin('POST', '/staff/books/import', { csv: 'ad;soyad\nx;y' })).status, 400);
+});
+
 test('öğrenci ilk girişte şifresini değiştirmek zorunda', async () => {
   const login = await student('POST', '/auth/login', { username: '2001', password: studentTempPassword });
   assert.equal(login.data.user.mustChangePassword, true);
