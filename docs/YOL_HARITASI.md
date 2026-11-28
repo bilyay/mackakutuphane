@@ -1,6 +1,6 @@
 # Geliştirme yol haritası
 
-Son güncelleme: 24 Kasım 2026
+Son güncelleme: 28 Kasım 2026
 
 ## Aşama 0 — Arayüz prototipi
 
@@ -41,7 +41,7 @@ Durum: Başlangıç prototipi hazır.
 
 - [ ] Okulun mevcut öğrenci/personel hesaplarıyla oturum açma seçeneğini belirleme
 - [ ] Öğrenci kimlik alanlarını ve hangi sınıfların erişeceğini belirleme
-- [ ] Ödünç süresi, kitap başına sınır, yenileme ve gecikme kurallarını kararlaştırma
+- [ ] Ödünç süresi, yenileme ve gecikme kurallarını kararlaştırma (aynı anda en fazla ödünç kitap sınırı eklendi: varsayılan 3)
 - [ ] Yorumların kimlere görüneceğini ve moderasyon akışını kararlaştırma
 - [ ] Uygulamayı barındıracak kurum ortamını ve yedekleme sorumluluğunu belirleme
 
@@ -73,6 +73,17 @@ Durum: İlk sürüm hazır (24 Kasım 2026). Node.js + Express + SQLite; kurulum
 - [ ] Mobil ve masaüstü kullanılabilirliğini gerçek öğrencilerle gözden geçirme
 - [x] Otomatik API testleri (ödünç, kopya kilidi, süre dolumu, teslim/iade, yetki) ve CI iş akışı
 - [x] CSV ile toplu öğrenci yükleme ve ilk girişte zorunlu şifre değişikliği
+- [x] Okul kültürü etkinlikleri (panel, söyleşi, konser…) ve "Katılacağım"; canlı güncelleme
+- [x] Okul personeli rolü; kütüphane görevlisi ve yöneticinin de ödünç alabilmesi (28 Kasım 2026)
+- [x] Aynı anda en fazla ödünç kitap sınırı, varsayılan 3 (28 Kasım 2026)
+- [x] Hazırlık sınıfı (28 Kasım 2026)
+- [x] Dar ekranlarda sabit üst çubuk (28 Kasım 2026)
+
+## Aşama 4b — Raporlama
+
+- [x] Aktif okur raporu: dönem/rol/sınıf filtresi, sınıf kırılımı, en çok ödünç alınan kitaplar, CSV (28 Kasım 2026)
+- [ ] Aylık ödünç grafiği
+- [ ] Uzun süredir kitap almayanlar için hatırlatma listesi
 
 ## Aşama 5 — Kabul ve yayın
 
