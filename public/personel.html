@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=5" />
-  <link rel="stylesheet" href="css/panel.css?v=2" />
+  <link rel="stylesheet" href="css/styles.css?v=10" />
+  <link rel="stylesheet" href="css/panel.css?v=4" />
 </head>
 <body class="staff-page">
   <aside class="sidebar" id="staffSidebar">
@@ -21,7 +21,9 @@
       <a class="nav-item" href="#masa" data-section="masa"><span class="nav-icon">⇄</span> Ödünç masası <span class="nav-count" id="navAwaiting">0</span></a>
       <a class="nav-item" href="#oduncler" data-section="oduncler"><span class="nav-icon">▱</span> Ödünçtekiler <span class="nav-count" id="navOverdue" hidden>0</span></a>
       <a class="nav-item" href="#kitaplar" data-section="kitaplar"><span class="nav-icon">▤</span> Kitaplar</a>
-      <a class="nav-item" href="#ogrenciler" data-section="ogrenciler"><span class="nav-icon">☺</span> Öğrenciler</a>
+      <a class="nav-item" href="#etkinlikler" data-section="etkinlikler"><span class="nav-icon">✦</span> Etkinlikler <span class="nav-count" id="navEvents" hidden>0</span></a>
+      <a class="nav-item" href="#ogrenciler" data-section="ogrenciler"><span class="nav-icon">☺</span> Üyeler</a>
+      <a class="nav-item" href="#raporlar" data-section="raporlar"><span class="nav-icon">▥</span> Raporlar</a>
       <a class="nav-item" href="#yorumlar" data-section="yorumlar"><span class="nav-icon">✎</span> Yorumlar</a>
       <a class="nav-item" href="#gecmis" data-section="gecmis"><span class="nav-icon">◷</span> İşlem geçmişi</a>
       <a class="nav-item" href="#ayarlar" data-section="ayarlar"><span class="nav-icon">⚙</span> Ayarlar</a>
@@ -69,9 +71,9 @@
           </div>
           <div class="panel-card">
             <h2>Doğrudan ödünç ver</h2>
-            <p>İsteği olmayan öğrenciye masada kitap verin. Bekleyen isteği varsa otomatik tamamlanır.</p>
+            <p>Öğrenci, okul personeli veya kütüphane personeline masada kitap verin. Bekleyen isteği varsa otomatik tamamlanır.</p>
             <form id="checkoutForm" class="form-grid" autocomplete="off">
-              <label class="field">Okul no<input id="checkoutStudent" required /></label>
+              <label class="field">Okul no / kullanıcı adı<input id="checkoutStudent" required /></label>
               <label class="field">Barkod<input id="checkoutBarcode" required /></label>
               <label class="field">Son teslim tarihi<input id="checkoutDue" type="date" required /></label>
               <div class="field"><span>&nbsp;</span><button class="btn btn-primary" type="submit">Ödünç ver</button></div>
@@ -90,7 +92,7 @@
         <div class="panel-heading"><div><span class="eyebrow"><span></span> DOLAŞIM</span><h1>Ödünçteki kitaplar</h1></div></div>
         <div class="toolbar-row">
           <div class="tabs" role="tablist"><button class="tab active" data-loan-filter="open">Açık</button><button class="tab" data-loan-filter="overdue">Gecikenler</button><button class="tab" data-loan-filter="returned">İade edilenler</button></div>
-          <input type="search" id="loanSearch" placeholder="Öğrenci, kitap veya barkod ara…" />
+          <input type="search" id="loanSearch" placeholder="Kişi, kitap veya barkod ara…" />
         </div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Öğrenci</th><th>Kitap</th><th>Barkod</th><th>Verildi</th><th id="loanDateHead">Son teslim</th><th></th></tr></thead><tbody id="loanRows"></tbody></table></div>
       </section>
@@ -106,14 +108,24 @@
         <div class="more-row"><button class="btn btn-ghost" id="moreBooks" hidden>Daha fazla göster</button></div>
       </section>
 
-      <!-- Öğrenciler -->
-      <section class="panel-section" id="section-ogrenciler" hidden>
-        <div class="panel-heading"><div><span class="eyebrow"><span></span> HESAPLAR</span><h1>Öğrenciler</h1></div><div class="panel-actions"><button class="btn btn-soft" id="importBtn">CSV ile yükle</button><button class="btn btn-primary" id="newStudentBtn">+ Öğrenci ekle</button></div></div>
+      <!-- Etkinlikler (okul kültürü) -->
+      <section class="panel-section" id="section-etkinlikler" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> OKUL KÜLTÜRÜ</span><h1>Etkinlikler</h1><p>Paneller, söyleşiler, kültürel ve sanatsal etkinlikler. Eklediğiniz etkinlikler öğrenci alanındaki “Etkinlikler” sayfasında görünür.</p></div><div class="panel-actions"><button class="btn btn-primary" id="newEventBtn">+ Yeni etkinlik</button></div></div>
         <div class="toolbar-row">
+          <div class="tabs" role="tablist" aria-label="Etkinlik zamanı"><button class="tab active" data-event-scope="upcoming">Yaklaşan</button><button class="tab" data-event-scope="past">Geçmiş</button><button class="tab" data-event-scope="all">Tümü</button></div>
+        </div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Tarih</th><th>Etkinlik</th><th>Düzenleyen</th><th class="num">Katılacak</th><th></th></tr></thead><tbody id="eventRows"></tbody></table></div>
+      </section>
+
+      <!-- Üyeler: öğrenciler ve okul personeli -->
+      <section class="panel-section" id="section-ogrenciler" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> HESAPLAR</span><h1>Üyeler</h1><p>Kitap ödünç alan öğrenciler ve okul personeli (öğretmenler ve diğer çalışanlar).</p></div><div class="panel-actions"><button class="btn btn-soft" id="importBtn">CSV ile yükle</button><button class="btn btn-primary" id="newStudentBtn">+ Öğrenci ekle</button></div></div>
+        <div class="toolbar-row">
+          <div class="tabs" role="tablist"><button class="tab active" data-member-role="student">Öğrenciler</button><button class="tab" data-member-role="teacher">Okul personeli</button></div>
           <input type="search" id="studentSearch" placeholder="Okul no veya ad ara…" />
           <label class="check"><input type="checkbox" id="showInactive" /> Kapalı hesapları göster</label>
         </div>
-        <div class="table-wrap"><table class="data-table"><thead><tr><th>Okul no</th><th>Ad soyad</th><th>Sınıf</th><th>Ödünç</th><th>Son giriş</th><th></th></tr></thead><tbody id="studentRows"></tbody></table></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th id="memberIdHead">Okul no</th><th>Ad soyad</th><th id="memberClassHead">Sınıf</th><th>Ödünç</th><th>Son giriş</th><th></th></tr></thead><tbody id="studentRows"></tbody></table></div>
       </section>
 
       <!-- Yorumlar -->
@@ -130,6 +142,40 @@
         <div class="more-row"><button class="btn btn-ghost" id="moreAudit">Daha eski kayıtlar</button></div>
       </section>
 
+      <!-- Raporlar: aktif okurlar -->
+      <section class="panel-section" id="section-raporlar" hidden>
+        <div class="panel-heading"><div><span class="eyebrow"><span></span> RAPOR</span><h1>Aktif okurlar</h1><p>Seçilen dönemde kütüphaneden kitap ödünç alanlar. Etkinlik, teslim alınan ödünç sayısıyla ölçülür.</p></div><div class="panel-actions"><button class="btn btn-soft" id="reportCsvBtn">Okur listesini indir (CSV)</button></div></div>
+        <form class="toolbar-row report-filters" id="reportForm" autocomplete="off">
+          <label class="field">Dönem<select id="reportPreset">
+            <option value="30">Son 30 gün</option>
+            <option value="month">Bu ay</option>
+            <option value="term">Bu öğretim yılı</option>
+            <option value="all">Tüm zamanlar</option>
+            <option value="custom">Özel tarih aralığı</option>
+          </select></label>
+          <label class="field">Başlangıç<input type="date" id="reportFrom" /></label>
+          <label class="field">Bitiş<input type="date" id="reportTo" /></label>
+          <label class="field">Kimler<select id="reportRole">
+            <option value="all">Herkes</option>
+            <option value="student">Öğrenciler</option>
+            <option value="teacher">Okul personeli</option>
+            <option value="staff">Kütüphane personeli</option>
+          </select></label>
+          <label class="field" id="reportGradeField" hidden>Sınıf<select id="reportGrade"><option value="">Tüm sınıflar</option><option value="H">Hazırlık sınıfı</option><option value="9">9. sınıf</option><option value="10">10. sınıf</option><option value="11">11. sınıf</option><option value="12">12. sınıf</option></select></label>
+        </form>
+        <div class="stat-grid" id="reportStats"></div>
+        <div class="panel-block">
+          <h2 class="h2-like">En aktif okurlar</h2>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th class="num">#</th><th>Okur</th><th>Grup</th><th class="num">Ödünç</th><th class="num">Farklı kitap</th><th class="num">Geç iade</th><th>Son ödünç</th></tr></thead><tbody id="reportReaders"></tbody></table></div>
+        </div>
+        <div class="panel-grid panel-block">
+          <div class="panel-card"><h2>Sınıf / grup kırılımı</h2><p>Etkin hesaplar içinde dönemde en az bir kitap alanların oranı.</p>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Grup</th><th class="num">Üye</th><th class="num">Aktif okur</th><th class="num">Oran</th><th class="num">Ödünç</th></tr></thead><tbody id="reportGroups"></tbody></table></div></div>
+          <div class="panel-card"><h2>En çok ödünç alınan kitaplar</h2><p>Seçilen dönem ve gruba göre ilk 10.</p>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Kitap</th><th class="num">Ödünç</th><th class="num">Okur</th></tr></thead><tbody id="reportBooks"></tbody></table></div></div>
+        </div>
+      </section>
+
       <!-- Ayarlar -->
       <section class="panel-section" id="section-ayarlar" hidden>
         <div class="panel-heading"><div><span class="eyebrow"><span></span> SİSTEM</span><h1>Ayarlar</h1></div></div>
@@ -141,6 +187,7 @@
               <label class="field">Ödünç süresi (gün)<input id="setLoanDays" type="number" min="1" max="120" required /></label>
               <label class="field">Teslim alma süresi (saat)<input id="setHoldHours" type="number" min="1" max="168" required /></label>
               <label class="field">En fazla bekleyen istek<input id="setRequestLimit" type="number" min="1" max="10" required /></label>
+              <label class="field">Aynı anda en fazla ödünç kitap<input id="setLoanLimit" type="number" min="1" max="20" required /></label>
               <div class="field"><span>&nbsp;</span><button class="btn btn-primary" type="submit">Kaydet</button></div>
             </form>
             <p class="form-status" id="settingsStatus"></p>
@@ -153,7 +200,7 @@
           </div>
         </div>
         <div class="panel-block admin-only">
-          <div class="panel-heading"><div><h1 class="h2-like">Personel hesapları</h1><p>Kütüphane görevlileri ve yöneticiler.</p></div><button class="btn btn-primary" id="newStaffBtn">+ Personel ekle</button></div>
+          <div class="panel-heading"><div><h1 class="h2-like">Personel hesapları</h1><p>Kütüphane görevlileri ve yöneticiler. Panel hesapları da kendi adlarına kitap ödünç alabilir.</p></div><button class="btn btn-primary" id="newStaffBtn">+ Personel ekle</button></div>
           <div class="table-wrap"><table class="data-table"><thead><tr><th>Kullanıcı adı</th><th>Ad soyad</th><th>Rol</th><th>Son giriş</th><th></th></tr></thead><tbody id="staffRows"></tbody></table></div>
         </div>
       </section>
@@ -162,7 +209,7 @@
 
   <dialog class="panel-dialog" id="panelDialog"><button type="button" class="dialog-close" data-close aria-label="Kapat">×</button><div id="dialogBody"></div></dialog>
   <div class="toast" id="toast" role="status"></div>
-  <script src="js/api.js?v=2"></script>
-  <script src="js/personel.js?v=2"></script>
+  <script src="js/api.js?v=4"></script>
+  <script src="js/personel.js?v=9"></script>
 </body>
 </html>

@@ -146,3 +146,33 @@ Bu dosyada ürün ve teknik kararlar, nedenleri ve durumlarıyla tutulur. Kesinl
 - Ödünç süresi, uzatma, aynı anda alınabilecek kitap sayısı ve gecikme yaklaşımı ne olacak?
 - 24 saatlik ayırma sona erince sırada bekleyen öğrenciye kopya otomatik teklif edilecek mi?
 - Öğrenci kayıtlarını hangi yetkili oluşturacak ve hesaplar okuldan ayrılınca nasıl kapatılacak?
+
+## 2026-11-28 — Okul personeli ve kütüphane personeli de ödünç alabilir
+
+- **Karar:** Yeni **Okul personeli** rolü (`teacher`) eklendi: öğretmenler ve diğer okul çalışanları. Bu hesaplar panele giremez; öğrenci gibi katalogdan **Ödünç iste** diyebilir ve masada kitap alabilir. Hesapları kütüphane görevlisi veya yönetici, paneldeki **Üyeler → Okul personeli** sekmesinden açar.
+- **Karar:** Kütüphane görevlisi ve yönetici hesapları da kendi adlarına ödünç isteyebilir ve doğrudan ödünç alabilir. Ödünç masasındaki “Okul no / kullanıcı adı” alanı her rolden aktif hesabı kabul eder.
+- **Karar:** Sınıf ve şube yalnızca öğrenci hesaplarında tutulur. Görevli ve yönetici hesaplarını yalnızca yönetici açar ve düzenler; okul personeli hesabının rolü değiştirilemez.
+- **Teknik:** Veritabanı sürüm 3'e geçer; `users` tablosu yeni rol için verisi korunarak yeniden kurulur.
+- **Durum:** Kullanıcı isteğiyle uygulandı; ödünç kuralları (istek sınırı, ayırma süresi) tüm rollerde aynıdır.
+
+## 2026-11-28 — Aynı anda ödünç alınabilecek kitap sınırı
+
+- **Karar:** Ayarlara **"Aynı anda en fazla ödünç kitap"** (`loan_limit`) eklendi; varsayılan **3**, yönetici 1–20 arasında değiştirebilir. Bu kararla 2026-10-31 tarihli "aktif ödünçlerin üst sınırı tanımlanmadı" notu güncellenir.
+- **Uygulama:** Yeni ödünç isteğinde Çantam'daki kitaplar ile bekleyen istekler birlikte sayılır. Masada istek teslimi ve doğrudan ödünç vermede kişinin üzerindeki kitap sayısı sınıra ulaştıysa işlem reddedilir; önce iade alınmalıdır.
+- **Kapsam:** Sınır tüm rollere (öğrenci, okul personeli, görevli, yönetici) aynı uygulanır. Sınır düşürülürse mevcut ödünçler etkilenmez, yalnızca yeni ödünçler engellenir.
+- **Durum:** Kullanıcı isteğiyle uygulandı.
+
+## 2026-11-28 — Aktif okur raporu
+
+- **Karar:** Personel paneline **Raporlar** bölümü eklendi. Seçilen dönemde (son 30 gün, bu ay, bu öğretim yılı — 1 Eylül'den itibaren —, tüm zamanlar veya özel aralık) kütüphaneyi kimlerin kullandığını gösterir.
+- **Ölçü:** Etkinlik, dönem içinde teslim alınan ödünç sayısıyla ölçülür. "Aktif okur" dönemde en az bir kitap almış, hesabı açık kişidir; oran etkin hesaplar üzerinden hesaplanır.
+- **İçerik:** Özet kutuları (aktif okur ve oranı, hiç kitap almayanlar, ödünç sayısı, okur başına ödünç, geç iade), en çok ödünç alanların sıralı listesi, sınıf-şube / rol kırılımı, en çok ödünç alınan 10 kitap. Rol (öğrenci, okul personeli, kütüphane personeli) ve öğrenciler için sınıf filtresi vardır. Okur listesi CSV olarak indirilebilir.
+- **Erişim:** Kütüphane görevlisi ve yönetici.
+- **Durum:** Kullanıcı isteğiyle uygulandı.
+
+## 2026-11-28 — Hazırlık sınıfı
+
+- **Karar:** Sınıf düzeylerine **Hazırlık sınıfı** eklendi: Hazırlık, 9, 10, 11, 12. Veritabanında `H` olarak tutulur; ekranlarda "Hazırlık" / "Hazırlık-A" biçiminde gösterilir ve sıralamalarda 9. sınıftan önce gelir.
+- **CSV:** `sinif` sütununda "Hazırlık", "hazırlık sınıfı", "Hz" veya "H" yazılabilir; "Hazırlık-A" gibi birleşik yazım da sınıf ve şubeye ayrılır.
+- **Kapsam:** Öğrenci ekleme/düzenleme, CSV yükleme, öğrenci profili, ödünç masası, etkinlik katılımcı listesi ve aktif okur raporu (sınıf filtresi ve kırılım).
+- **Durum:** Kullanıcı isteğiyle uygulandı.

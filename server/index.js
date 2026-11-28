@@ -10,7 +10,7 @@ const { createApp } = require('./app');
 const { expireReservations } = require('./library');
 const { backupDatabase } = require('./db');
 
-const { app, db } = createApp(config);
+const { app, db, live } = createApp(config);
 
 function lanAddresses() {
   return Object.values(os.networkInterfaces())
@@ -54,6 +54,7 @@ if (config.backupIntervalHours > 0) {
 function shutdown() {
   clearInterval(expiryTimer);
   if (backupTimer) clearInterval(backupTimer);
+  live.close(); // açık canlı bağlantılar kapanmazsa sunucu kapanmayı bekler
   server.close(() => {
     db.close();
     process.exit(0);

@@ -93,6 +93,7 @@ function createAuth(db, config) {
           db.run('UPDATE sessions SET expires_at = ? WHERE token_hash = ?', now + ttl, row.token_hash);
           setCookie(req, res, token, ttl);
         }
+        req.sessionHash = row.token_hash;
         req.user = {
           id: row.id, role: row.role, username: row.username, fullName: row.full_name,
           grade: row.grade, section: row.section, email: row.email, phone: row.phone,

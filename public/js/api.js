@@ -62,6 +62,14 @@ function remainingText(until) {
   return `${hours} sa ${String(minutes).padStart(2, '0')} dk kaldı`;
 }
 
+// Sınıf düzeyleri: Hazırlık sınıfı sunucuda "H" olarak tutulur.
+const GRADE_OPTIONS = [['H', 'Hazırlık sınıfı'], ['9', '9. sınıf'], ['10', '10. sınıf'], ['11', '11. sınıf'], ['12', '12. sınıf']];
+const gradeShort = grade => (grade === 'H' ? 'Hazırlık' : String(grade || ''));
+const gradeLong = grade => (grade === 'H' ? 'Hazırlık sınıfı' : grade ? `${grade}. sınıf` : '');
+// "11-A", "Hazırlık-B"; sınıf yoksa boş.
+const classText = (grade, section) => (grade ? `${gradeShort(grade)}${section ? `-${section}` : ''}` : '');
+const gradeOptionsHtml = selected => GRADE_OPTIONS.map(([v, label]) => `<option value="${v}" ${selected === v ? 'selected' : ''}>${label}</option>`).join('');
+
 // <input type="date"> için yerel tarih: "2026-12-05".
 function toDateInput(ms) {
   const d = new Date(ms);
@@ -75,6 +83,43 @@ function searchKey(text) {
 
 function initials(name) {
   return String(name || '?').trim().split(/\s+/).map(p => p.charAt(0)).slice(0, 2).join('').toLocaleUpperCase('tr');
+}
+
+// Canlı güncelleme: sunucu bir veri değiştiğinde yalnızca konu adını gönderir ("catalog", "circulation", "events"…).
+// Kısa aralıkla gelen sinyaller birleştirilir; sekme arka plandayken bekletilir, öne gelince tek seferde işlenir.
+// Bağlantı koptuktan sonra yeniden kurulursa arada kaçan değişiklikler için "*" (her şeyi yenile) gönderilir.
+function subscribeLive(onChange, { delay = 400 } = {}) {
+  if (!('EventSource' in window)) return;
+  let pending = new Set();
+  let timer = null;
+  let lost = false;
+  const flush = () => {
+    timer = null;
+    if (document.hidden || !pending.size) return;
+    const topics = pending;
+    pending = new Set();
+    try { onChange(topics); } catch { /* yenileme hatası bağlantıyı bozmasın */ }
+  };
+  const queue = topics => {
+    topics.forEach(t => pending.add(t));
+    if (!timer) timer = setTimeout(flush, delay);
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && pending.size && !timer) timer = setTimeout(flush, 50); });
+
+  function connect() {
+    const source = new EventSource('api/live');
+    source.addEventListener('hello', () => { if (lost) queue(['*']); lost = false; });
+    source.addEventListener('change', e => {
+      try { queue(JSON.parse(e.data).topics || []); } catch { /* bozuk mesajı yok say */ }
+    });
+    source.addEventListener('logout', () => { source.close(); goToLogin(); });
+    source.addEventListener('error', () => {
+      lost = true;
+      // Tarayıcı geçici kopmalarda kendisi yeniden bağlanır; sunucu isteği reddettiyse (ör. yeniden başlatma) biz deneriz.
+      if (source.readyState === EventSource.CLOSED) setTimeout(connect, 15000);
+    });
+  }
+  connect();
 }
 
 let toastTimer;

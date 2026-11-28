@@ -106,3 +106,62 @@ body{font-size:15px}
 .sidebar-bottom.staff-return{text-decoration:none;color:inherit}
 .sidebar-bottom.staff-return+.sidebar-bottom{margin-top:0}
 a.profile-menu-item{text-decoration:none;box-sizing:border-box}
+/* Okul kültürü: etkinlikler */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.nav-group-label{font-size:11px;letter-spacing:1.45px;font-weight:700;color:#9b9e97;margin:22px 0 9px 12px}
+.next-event{width:100%;margin:18px 0 0;display:flex;align-items:center;gap:14px;padding:14px 18px;border:1px solid #e3e8df;border-radius:10px;background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.next-event:hover{border-color:#c9d6c6;box-shadow:0 6px 18px #292d240d}
+.next-event:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.next-event-icon{flex:0 0 auto;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--green2);color:var(--green);font-size:17px}
+.next-event-copy{display:grid;gap:3px;min-width:0;flex:1}
+.next-event-copy small{font-size:10px;letter-spacing:1.2px;font-weight:700;color:#ba895b}
+.next-event-copy b{font:600 16px var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.next-event-copy span{font-size:12px;color:#7b8379}
+.next-event-more{flex:0 0 auto;font-size:12px;font-weight:600;color:var(--green)}
+.events-page{max-width:1220px;margin:auto;padding:34px 5.3% 42px}
+.events-heading{margin:0 0 22px}
+.events-heading h1{font-size:31px;margin:12px 0 8px}
+.events-heading p{margin:0;max-width:640px;color:#7f887e;font-size:13px;line-height:1.6}
+.events-toolbar{gap:12px}
+.events-tabs{display:inline-flex;gap:4px;padding:3px;border-radius:7px;background:#efeee9}
+.events-tab{border:0;background:transparent;border-radius:5px;padding:8px 14px;color:#6a7369;font:600 12px var(--sans);cursor:pointer}
+.events-tab.active{background:#fff;color:var(--green);box-shadow:0 1px 3px #0000000f}
+.events-tab:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.event-list{display:grid;gap:12px}
+.event-month{font:600 17px var(--serif);margin:14px 0 2px;color:#3b4a3f}
+.event-month:first-child{margin-top:0}
+.event-card{--accent:#557466;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:18px;align-items:start;background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:18px 20px}
+.event-date{display:grid;justify-items:center;padding:9px 0;border-radius:8px;background:#f4f3ee;color:#3b4a3f;line-height:1}
+.event-date b{font:700 24px var(--serif)}
+.event-date span{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;margin-top:5px;color:#7b8379}
+.event-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.event-cat{font-size:10px;letter-spacing:.9px;text-transform:uppercase;font-weight:700;color:var(--accent)}
+.event-badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px}
+.event-badge.live{background:#e5f1e4;color:#2f6b3c}
+.event-badge.cancelled{background:#fbefeb;color:#9b4d40}
+.event-body h3{font:600 19px/1.3 var(--serif);margin:6px 0 6px}
+.event-when{margin:0;font-size:13px;color:#4f584e}
+.event-organizer{margin:5px 0 0;font-size:12px;color:#858b82}
+.event-desc{margin:10px 0 0;font-size:13px;line-height:1.6;color:#5d665c;white-space:pre-line;max-width:720px}
+.event-side{display:grid;justify-items:end;gap:7px;min-width:130px}
+.event-side small{font-size:11px;color:#858b82;text-align:right}
+.attend-btn{border:1px solid #cfdccb;background:#fff;color:var(--green);border-radius:6px;padding:9px 13px;font:600 12px var(--sans);cursor:pointer;white-space:nowrap}
+.attend-btn:hover{background:var(--green2)}
+.attend-btn.on{background:var(--green);border-color:var(--green);color:#fff}
+.attend-btn:disabled{opacity:.6;cursor:default}
+.attend-btn:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.event-card.is-past{background:#fbfaf8}
+.event-card.is-past .event-date{background:#efeee9;color:#8b9088}
+.event-card.is-cancelled{opacity:.75}
+.event-card.is-cancelled h3{text-decoration:line-through;text-decoration-color:#c9a59c}
+.cat-panel,.cat-konferans{--accent:#28513f}.cat-soylesi{--accent:#5b7d8c}.cat-konser{--accent:#9a5a7a}.cat-tiyatro{--accent:#a25b47}.cat-sergi{--accent:#b9864e}.cat-atolye{--accent:#6f7d3c}.cat-yarisma{--accent:#4c5a8a}.cat-gezi{--accent:#3f7f78}.cat-toren{--accent:#b04f4f}.cat-spor{--accent:#2f6fa0}.cat-diger{--accent:#7c8079}
+@media(max-width:760px){.events-page{padding:24px 4% 36px}.event-card{grid-template-columns:54px minmax(0,1fr);gap:14px}.event-side{grid-column:2;justify-items:start;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:10px}.event-side small{text-align:left}}
+@media(max-width:620px){.nav-group-label{display:none}.nav-list .nav-item{width:auto;flex:1 1 0;min-width:0}.events-page{padding:20px 16px 30px}.events-heading h1{font-size:25px}.event-card{padding:14px;gap:12px}.event-body h3{font-size:17px}.events-toolbar{flex-direction:row;flex-wrap:wrap;align-items:center}.events-toolbar .filter-wrap{align-self:auto}.next-event{padding:12px 14px;gap:11px}.next-event-more{display:none}.next-event-copy b{font-size:15px}}
+.content .section-heading{scroll-margin-top:16px}
+.events-heading{scroll-margin-top:16px}
+#pageTitle:focus,.events-heading h1:focus{outline:none}
+#pageTitle:focus-visible,.events-heading h1:focus-visible{outline:2px solid var(--green);outline-offset:4px;border-radius:2px}
+/* hidden niteliği, display tanımlayan sınıflara (ör. .hero{display:flex}) rağmen her zaman gizlesin */
+[hidden]{display:none!important}
+/* Dar ekranlarda (telefon/tablet) üst çubuk sayfa kaydırılınca yukarıda sabit kalır. Kenar çekmecesi (z-index 30) üstünde açılır. */
+@media(max-width:900px){.topbar{position:sticky;top:0;z-index:20;background:#faf9f6;box-shadow:0 1px 0 var(--line)}}

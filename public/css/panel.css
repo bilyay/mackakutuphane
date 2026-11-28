@@ -177,3 +177,13 @@ a.nav-item,a.sidebar-bottom{text-decoration:none}
   .staff-page .topbar-actions .btn{display:none}
   .staff-page .drawer-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:14px}
 }
+.form-warn{margin:-4px 0 0;padding:9px 12px;border-radius:6px;background:#fbefeb;color:#9b4d40;font-size:12px;line-height:1.5}
+@keyframes rowFlash{from{background:#eaf0e9}to{background:transparent}}
+.data-table tr.row-flash td{animation:rowFlash 2.4s ease-out}
+/* Raporlar */
+.report-filters{align-items:end}
+.report-filters .field{flex:0 1 170px}
+.data-table th.num{text-align:right}
+.rate-bar{display:inline-block;width:56px;height:6px;border-radius:3px;background:#ecebe5;vertical-align:middle;margin-right:6px;overflow:hidden}
+.rate-bar span{display:block;height:100%;background:#5d8a66}
+@media (max-width:640px){.report-filters .field{flex:1 1 100%}}

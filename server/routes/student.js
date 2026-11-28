@@ -1,10 +1,9 @@
 'use strict';
 const express = require('express');
 const lib = require('../library');
-const { audit } = require('../db');
-const { fail, cleanText, optionalText, shortName } = require('../util');
-
-const GRADES = ['9', '10', '11', '12'];
+const events = require('../events');
+const { audit, BORROWER_ROLES } = require('../db');
+const { fail, cleanText, optionalText, shortName, GRADES, normalizeGrade } = require('../util');
 
 function studentRoutes(db, auth) {
   const router = express.Router();
@@ -38,8 +37,9 @@ function studentRoutes(db, auth) {
 
   router.get('/me/state', (req, res) => res.json(lib.studentState(db, req.user.id)));
 
+  // Öğrenci, okul personeli, kütüphane görevlisi ve yönetici kendi adına ödünç isteyebilir.
   router.post('/requests', (req, res) => {
-    if (req.user.role !== 'student') fail(403, 'Ödünç isteğini yalnızca öğrenci hesapları oluşturabilir.');
+    if (!BORROWER_ROLES.includes(req.user.role)) fail(403, 'Bu hesap ödünç isteği oluşturamaz.');
     res.status(201).json(lib.createReservation(db, req.user.id, req.body?.bookId));
   });
 
@@ -87,14 +87,41 @@ function studentRoutes(db, auth) {
     res.status(201).json({ id });
   });
 
+  // ---- Okul kültürü: etkinlikler ----
+  router.get('/events', (req, res) => {
+    const scope = req.query.scope === 'past' ? 'past' : 'upcoming';
+    res.json({
+      categories: events.EVENT_CATEGORIES,
+      items: events.listEvents(db, { scope, category: cleanText(req.query.category, 20), userId: req.user.id, limit: scope === 'past' ? 60 : 100 }),
+    });
+  });
+
+  router.put('/events/:id/attend', (req, res) => {
+    const event = events.getEvent(db, req.params.id, req.user.id);
+    if (!event) fail(404, 'Etkinlik bulunamadı.');
+    if (event.status === 'cancelled') fail(409, 'Bu etkinlik iptal edildi.');
+    if (event.past) fail(409, 'Bu etkinlik sona erdi.');
+    db.run('INSERT OR IGNORE INTO event_attendance (event_id, user_id, created_at) VALUES (?, ?, ?)', event.id, req.user.id, Date.now());
+    res.json({ event: events.getEvent(db, event.id, req.user.id) });
+  });
+
+  router.delete('/events/:id/attend', (req, res) => {
+    const event = events.getEvent(db, req.params.id, req.user.id);
+    if (!event) fail(404, 'Etkinlik bulunamadı.');
+    db.run('DELETE FROM event_attendance WHERE event_id = ? AND user_id = ?', event.id, req.user.id);
+    res.json({ event: events.getEvent(db, event.id, req.user.id) });
+  });
+
   router.put('/me/profile', (req, res) => {
-    const grade = String(req.body?.grade || '');
-    if (req.user.role === 'student' && !GRADES.includes(grade)) fail(400, 'Geçersiz sınıf düzeyi.');
+    // Sınıf ve şube yalnızca öğrenciler için anlamlı; diğer hesaplarda boş tutulur.
+    const isStudent = req.user.role === 'student';
+    const grade = isStudent ? normalizeGrade(req.body?.grade) : '';
+    if (isStudent && !GRADES.includes(grade)) fail(400, 'Geçersiz sınıf düzeyi.');
     const email = optionalText(req.body?.email, 120);
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'E-posta adresi geçerli görünmüyor.');
     const phone = optionalText(req.body?.phone, 24);
     if (phone && !/^[0-9 +()-]{7,24}$/.test(phone)) fail(400, 'Telefon numarası geçerli görünmüyor.');
-    const section = optionalText(req.body?.section, 4)?.toLocaleUpperCase('tr') ?? null;
+    const section = isStudent ? (optionalText(req.body?.section, 4)?.toLocaleUpperCase('tr') ?? null) : null;
     db.run('UPDATE users SET grade = ?, section = ?, email = ?, phone = ? WHERE id = ?', grade || null, section, email, phone, req.user.id);
     const u = db.get('SELECT grade, section, email, phone FROM users WHERE id = ?', req.user.id);
     res.json({ profile: u });

@@ -5,6 +5,7 @@ const { createAuth, hashPassword, generatePassword } = require('./auth');
 const { authRoutes } = require('./routes/auth');
 const { studentRoutes } = require('./routes/student');
 const { staffRoutes } = require('./routes/staff');
+const { createLiveHub } = require('./live');
 const { searchKey, HttpError } = require('./util');
 
 const CSP = [
@@ -46,6 +47,9 @@ function ensureAdmin(db, config, log) {
 function createApp(config, { log = console.log } = {}) {
   const db = openDatabase(config.dataDir);
   const auth = createAuth(db, config);
+  // Canlı güncelleme merkezi; kütüphane modülü (ör. süresi dolan ayırmalar) de buradan duyuru yapar.
+  const live = createLiveHub(db);
+  db.live = live;
   const bootstrap = ensureAdmin(db, config, config.silent ? () => {} : log);
 
   const app = express();
@@ -83,6 +87,8 @@ function createApp(config, { log = console.log } = {}) {
     next();
   });
   api.use(auth.loadUser);
+  api.use(live.middleware);
+  api.get('/live', auth.requireUser, live.handler);
   api.use('/auth', authRoutes(db, auth));
   api.use('/staff', staffRoutes(db, auth, config));
   api.use('/', studentRoutes(db, auth));
@@ -107,7 +113,7 @@ function createApp(config, { log = console.log } = {}) {
     res.status(500).json({ error: 'Sunucuda beklenmeyen bir hata oluştu.' });
   });
 
-  return { app, db, bootstrap };
+  return { app, db, live, bootstrap };
 }
 
 module.exports = { createApp };

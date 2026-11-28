@@ -27,6 +27,7 @@ function expireReservations(db, now = Date.now()) {
       audit(db, null, 'reservation.expired', 'reservation', r.id, describe(db, r.user_id, r.book_id, r.copy_id));
     }
   });
+  db.live?.publish(['circulation']);
   return due.length;
 }
 
@@ -99,7 +100,16 @@ function studentState(db, userId) {
   const read = lists.filter(l => l.list === 'read').map(l => l.bookId);
   const books = getBooksByIds(db, [...requests.map(r => r.bookId), ...loans.map(l => l.bookId), ...want, ...read]);
   const settings = getSettings(db);
-  return { requests, loans, want, read, ratings, books, settings: { requestLimit: settings.requestLimit, holdHours: settings.holdHours } };
+  return { requests, loans, want, read, ratings, books, settings: { requestLimit: settings.requestLimit, holdHours: settings.holdHours, loanLimit: settings.loanLimit } };
+}
+
+const openLoanCount = (db, userId) => db.get('SELECT COUNT(*) AS n FROM loans WHERE user_id = ? AND returned_at IS NULL', userId).n;
+
+// Masada teslim: kişinin üzerindeki (Çantam) kitap sayısı ödünç sınırına ulaştıysa yeni kitap verilmez.
+function assertLoanLimit(db, userId) {
+  const { loanLimit } = getSettings(db);
+  const open = openLoanCount(db, userId);
+  if (open >= loanLimit) fail(409, `Bu kişinin üzerinde zaten ${open} kitap var (en fazla ${loanLimit}). Yeni kitap vermeden önce bir kitabı iade almalısınız.`);
 }
 
 function createReservation(db, userId, bookId) {
@@ -111,6 +121,11 @@ function createReservation(db, userId, bookId) {
     if (!book) fail(404, 'Kitap bulunamadı.');
     const activeCount = db.get("SELECT COUNT(*) AS n FROM reservations WHERE user_id = ? AND status = 'awaiting_pickup'", userId).n;
     if (activeCount >= settings.requestLimit) fail(409, `Ödünç listen dolu (${settings.requestLimit}/${settings.requestLimit}). Önce bir isteği iptal et.`);
+    // Çantamdaki kitaplar ile bekleyen istekler birlikte ödünç sınırını aşamaz.
+    const loanCount = openLoanCount(db, userId);
+    if (loanCount + activeCount >= settings.loanLimit) {
+      fail(409, `Aynı anda en fazla ${settings.loanLimit} kitap ödünç alabilirsin (Çantamda ${loanCount}, bekleyen isteklerin ${activeCount}). Yeni istek için önce bir kitabı iade et ya da bir isteği iptal et.`);
+    }
     if (db.get("SELECT 1 FROM reservations WHERE user_id = ? AND book_id = ? AND status = 'awaiting_pickup'", userId, book.id)) fail(409, 'Bu kitap zaten ödünç listende.');
     if (db.get('SELECT 1 FROM loans WHERE user_id = ? AND book_id = ? AND returned_at IS NULL', userId, book.id)) fail(409, 'Bu kitap şu anda sende.');
     const copy = db.get("SELECT id, barcode FROM copies WHERE book_id = ? AND status = 'available' ORDER BY id LIMIT 1", book.id);
@@ -148,7 +163,7 @@ function resolveDueAt(db, dueAt) {
   return dueAt;
 }
 
-// İşlem geçmişinde okunabilir olsun diye kayda kitap adı, öğrenci no ve barkod eklenir.
+// İşlem geçmişinde okunabilir olsun diye kayda kitap adı, okul no / kullanıcı adı ve barkod eklenir.
 function describe(db, userId, bookId, copyId) {
   return {
     title: db.get('SELECT title FROM books WHERE id = ?', bookId)?.title,
@@ -175,6 +190,7 @@ function checkoutReservation(db, staffId, reservationId, { dueAt, barcode } = {}
     const r = db.get('SELECT * FROM reservations WHERE id = ?', Number(reservationId));
     if (!r) fail(404, 'İstek bulunamadı.');
     if (r.status !== 'awaiting_pickup') fail(409, 'Bu istek artık etkin değil (süresi dolmuş veya iptal edilmiş olabilir).');
+    assertLoanLimit(db, r.user_id);
     let copyId = r.copy_id;
     if (barcode) {
       const copy = db.get('SELECT id, book_id, status FROM copies WHERE barcode = ?', String(barcode).trim());
@@ -192,21 +208,23 @@ function checkoutReservation(db, staffId, reservationId, { dueAt, barcode } = {}
   });
 }
 
-// İstek olmadan kütüphanede doğrudan ödünç verme (okul no + barkod).
+// İstek olmadan kütüphanede doğrudan ödünç verme (okul no / kullanıcı adı + barkod).
+// Öğrenciler, okul personeli, kütüphane görevlileri ve yönetici ödünç alabilir.
 function directCheckout(db, staffId, { username, barcode, dueAt }) {
   return db.tx(() => {
     expireReservations(db);
-    const student = db.get("SELECT id, full_name FROM users WHERE username = ? AND role = 'student'", String(username || '').trim());
-    if (!student) fail(404, 'Bu okul numarasına ait öğrenci bulunamadı.');
-    if (!db.get('SELECT active FROM users WHERE id = ?', student.id).active) fail(409, 'Öğrenci hesabı kapalı.');
+    const student = db.get('SELECT id, full_name, active FROM users WHERE username = ?', String(username || '').trim());
+    if (!student) fail(404, 'Bu okul numarası / kullanıcı adına ait hesap bulunamadı.');
+    if (!student.active) fail(409, 'Bu hesap kapalı.');
     const copy = db.get('SELECT id, book_id, status FROM copies WHERE barcode = ?', String(barcode || '').trim());
     if (!copy) fail(404, 'Bu barkoda ait kopya bulunamadı.');
     const due = resolveDueAt(db, dueAt);
     // Öğrencinin bu kitap için bekleyen isteği varsa, istek bu teslimle tamamlanır.
     const pending = db.get("SELECT id, copy_id FROM reservations WHERE user_id = ? AND book_id = ? AND status = 'awaiting_pickup'", student.id, copy.book_id);
-    if (copy.status === 'reserved' && (!pending || pending.copy_id !== copy.id)) fail(409, 'Bu kopya başka bir öğrenci için ayrılmış.');
+    if (copy.status === 'reserved' && (!pending || pending.copy_id !== copy.id)) fail(409, 'Bu kopya başka bir kullanıcı için ayrılmış.');
     if (copy.status !== 'available' && copy.status !== 'reserved') fail(409, `Bu kopya şu anda verilemez (durum: ${copyStatusLabel(copy.status)}).`);
-    if (db.get('SELECT 1 FROM loans WHERE user_id = ? AND book_id = ? AND returned_at IS NULL', student.id, copy.book_id)) fail(409, 'Bu kitap zaten öğrencide.');
+    if (db.get('SELECT 1 FROM loans WHERE user_id = ? AND book_id = ? AND returned_at IS NULL', student.id, copy.book_id)) fail(409, 'Bu kitap zaten bu kullanıcıda.');
+    assertLoanLimit(db, student.id);
     if (pending) {
       if (pending.copy_id !== copy.id) db.run("UPDATE copies SET status = 'available' WHERE id = ? AND status = 'reserved'", pending.copy_id);
       db.run("UPDATE reservations SET status = 'fulfilled', closed_at = ?, closed_by = ?, copy_id = ? WHERE id = ?", Date.now(), staffId, copy.id, pending.id);

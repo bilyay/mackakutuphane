@@ -87,7 +87,26 @@ function parseCsv(text) {
   return rows.map(r => r.map(c => c.trim())).filter(r => r.some(c => c !== ''));
 }
 
+// Sınıf düzeyleri: Hazırlık sınıfı veritabanında "H" olarak tutulur, ekranda "Hazırlık" yazılır.
+const GRADES = ['H', '9', '10', '11', '12'];
+const GRADE_SQL_ORDER = "CASE u.grade WHEN 'H' THEN 0 ELSE CAST(u.grade AS INTEGER) END";
+
+// "Hazırlık", "hazirlik sınıfı", "Hz", "H" → "H"; "11. sınıf", "11" → "11". Boş girdi → "". Geçerlilik ayrıca denetlenir.
+function normalizeGrade(value) {
+  const text = searchKey(value);
+  if (!text) return '';
+  if (/^(h|hz|haz|hazirlik)\b/.test(text)) return 'H';
+  return text.replace(/\D/g, '') || text;
+}
+
+// "11-A", "11/A", "Hazırlık-A", "Hazırlık A", "H-A" gibi birleşik yazımı sınıf ve şubeye ayırır.
+function splitGradeSection(value) {
+  const m = /^(\d{1,2}|[\p{L}]{1,12})\.?\s*[-/ ]\s*([\p{L}])$/u.exec(String(value || '').trim());
+  return m && normalizeGrade(m[1]) ? { grade: m[1], section: m[2] } : null;
+}
+
 module.exports = {
   HttpError, fail, searchKey, cleanText, optionalText,
   endOfDayFromDateString, endOfDayAfterDays, startOfToday, shortName, parseCsv,
+  GRADES, GRADE_SQL_ORDER, normalizeGrade, splitGradeSection,
 };

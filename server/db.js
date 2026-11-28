@@ -7,6 +7,7 @@ const DEFAULT_SETTINGS = {
   loan_days: '15',      // Varsayılan ödünç süresi (gün)
   request_limit: '3',   // Öğrencinin aynı anda bekleyen en fazla ödünç isteği
   hold_hours: '24',     // Fiziksel teslim alma için ayırma süresi (saat)
+  loan_limit: '3',      // Bir kişinin aynı anda üzerinde (Çantam) tutabileceği en fazla kitap
 };
 
 // Her sürüm bir kez uygulanır; PRAGMA user_version hangi sürümde olduğumuzu tutar.
@@ -142,7 +143,62 @@ const MIGRATIONS = [
     value TEXT NOT NULL
   );
   `,
+  // 2: Okul kültürü — paneller, kültürel ve sanatsal etkinlikler ve "katılacağım" kayıtları.
+  `
+  CREATE TABLE events (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    location TEXT,
+    organizer TEXT,
+    starts_at INTEGER NOT NULL,
+    ends_at INTEGER,
+    status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled','cancelled')),
+    created_by INTEGER REFERENCES users(id),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER
+  );
+  CREATE INDEX events_starts ON events(starts_at);
+
+  CREATE TABLE event_attendance (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (event_id, user_id)
+  );
+  CREATE INDEX event_attendance_user ON event_attendance(user_id);
+  `,
+  // 3: "Okul personeli" (teacher) rolü — öğretmen ve diğer okul çalışanları; panele erişmez, yalnızca ödünç alır.
+  // SQLite CHECK kısıtını değiştiremediği için tablo yeniden kurulur (yabancı anahtar denetimi bu sırada kapalıdır).
+  `
+  CREATE TABLE users_new (
+    id INTEGER PRIMARY KEY,
+    role TEXT NOT NULL CHECK (role IN ('student','teacher','staff','admin')),
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    full_name TEXT NOT NULL,
+    grade TEXT,
+    section TEXT,
+    email TEXT,
+    phone TEXT,
+    password_hash TEXT NOT NULL,
+    must_change_password INTEGER NOT NULL DEFAULT 1,
+    active INTEGER NOT NULL DEFAULT 1,
+    search_text TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    last_login_at INTEGER
+  );
+  INSERT INTO users_new (id, role, username, full_name, grade, section, email, phone, password_hash, must_change_password, active, search_text, created_at, last_login_at)
+    SELECT id, role, username, full_name, grade, section, email, phone, password_hash, must_change_password, active, search_text, created_at, last_login_at FROM users;
+  DROP TABLE users;
+  ALTER TABLE users_new RENAME TO users;
+  `,
 ];
+
+// BORROWER_ROLES: kitap ödünç alabilen tüm roller (öğrenci, okul personeli, kütüphane görevlisi, yönetici).
+// MEMBER_ROLES: panele girmeyen, yalnızca ödünç alan üye rolleri; bunları kütüphane görevlisi de yönetebilir.
+const BORROWER_ROLES = ['student', 'teacher', 'staff', 'admin'];
+const MEMBER_ROLES = ['student', 'teacher'];
 
 function openDatabase(dataDir) {
   fs.mkdirSync(dataDir, { recursive: true });
@@ -190,11 +246,21 @@ function openDatabase(dataDir) {
 
 function migrate(db) {
   const current = db.get('PRAGMA user_version').user_version;
-  for (let version = current; version < MIGRATIONS.length; version++) {
-    db.tx(() => {
-      db.exec(MIGRATIONS[version]);
-      db.exec(`PRAGMA user_version = ${version + 1}`);
-    });
+  if (current < MIGRATIONS.length) {
+    // Tablo yeniden kurulan sürümler için yabancı anahtarlar geçici olarak kapatılır (işlem dışında yapılmalı).
+    db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      for (let version = current; version < MIGRATIONS.length; version++) {
+        db.tx(() => {
+          db.exec(MIGRATIONS[version]);
+          const broken = db.all('PRAGMA foreign_key_check');
+          if (broken.length) throw new Error(`Veritabanı güncellemesi ${version + 1} yabancı anahtar hatası üretti.`);
+          db.exec(`PRAGMA user_version = ${version + 1}`);
+        });
+      }
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON');
+    }
   }
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
     db.run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', key, value);
@@ -208,6 +274,7 @@ function getSettings(db) {
     loanDays: Number(map.loan_days || DEFAULT_SETTINGS.loan_days),
     requestLimit: Number(map.request_limit || DEFAULT_SETTINGS.request_limit),
     holdHours: Number(map.hold_hours || DEFAULT_SETTINGS.hold_hours),
+    loanLimit: Number(map.loan_limit || DEFAULT_SETTINGS.loan_limit),
   };
 }
 
@@ -232,4 +299,4 @@ function backupDatabase(db, dataDir, keep = 14) {
   return target;
 }
 
-module.exports = { openDatabase, getSettings, audit, backupDatabase, DEFAULT_SETTINGS };
+module.exports = { openDatabase, getSettings, audit, backupDatabase, DEFAULT_SETTINGS, BORROWER_ROLES, MEMBER_ROLES, MIGRATIONS };

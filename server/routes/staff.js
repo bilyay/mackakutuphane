@@ -1,13 +1,15 @@
 'use strict';
 const express = require('express');
 const lib = require('../library');
-const { audit, getSettings, backupDatabase } = require('../db');
+const events = require('../events');
+const { readersReport } = require('../reports');
+const { audit, getSettings, backupDatabase, MEMBER_ROLES } = require('../db');
 const { hashPassword, generatePassword, validateNewPassword } = require('../auth');
 const {
   fail, cleanText, optionalText, searchKey, endOfDayFromDateString, parseCsv,
+  GRADES, GRADE_SQL_ORDER, normalizeGrade, splitGradeSection,
 } = require('../util');
 
-const GRADES = ['9', '10', '11', '12'];
 const COPY_STATUSES_EDITABLE = ['available', 'damaged', 'lost', 'archived'];
 const likeEscape = s => s.replace(/[\\%_]/g, ch => `\\${ch}`);
 
@@ -85,6 +87,7 @@ function staffRoutes(db, auth, config) {
       openLoans: one('SELECT COUNT(*) AS n FROM loans WHERE returned_at IS NULL'),
       overdue: one('SELECT COUNT(*) AS n FROM loans WHERE returned_at IS NULL AND due_at < ?', now),
       students: one("SELECT COUNT(*) AS n FROM users WHERE role = 'student' AND active = 1"),
+      teachers: one("SELECT COUNT(*) AS n FROM users WHERE role = 'teacher' AND active = 1"),
       returnedToday: one('SELECT COUNT(*) AS n FROM loans WHERE returned_at >= ?', new Date().setHours(0, 0, 0, 0)),
       settings: getSettings(db),
     });
@@ -178,10 +181,11 @@ function staffRoutes(db, auth, config) {
     res.json({ copy, loan: loan || null, reservation: reservation || null });
   });
 
+  // Ödünç alacak kişiyi bulur: öğrenci, okul personeli, kütüphane görevlisi veya yönetici.
   router.get('/lookup/student/:username', (req, res) => {
     lib.expireReservations(db);
-    const u = db.get("SELECT id, username, full_name AS fullName, grade, section, active FROM users WHERE username = ? AND role = 'student'", cleanText(req.params.username, 60));
-    if (!u) fail(404, 'Bu okul numarasına ait öğrenci bulunamadı.');
+    const u = db.get('SELECT id, role, username, full_name AS fullName, grade, section, active FROM users WHERE username = ?', cleanText(req.params.username, 60));
+    if (!u) fail(404, 'Bu okul numarası / kullanıcı adına ait hesap bulunamadı.');
     const loans = db.all(
       `SELECT l.id, l.due_at AS dueAt, b.title, c.barcode FROM loans l JOIN books b ON b.id = l.book_id JOIN copies c ON c.id = l.copy_id
         WHERE l.user_id = ? AND l.returned_at IS NULL ORDER BY l.due_at`, u.id,
@@ -343,7 +347,7 @@ function staffRoutes(db, auth, config) {
 
   // ---- Kullanıcılar ----
   router.get('/users', (req, res) => {
-    const role = req.query.role === 'staff' ? ['staff', 'admin'] : ['student'];
+    const role = req.query.role === 'staff' ? ['staff', 'admin'] : req.query.role === 'teacher' ? ['teacher'] : ['student'];
     const where = [`role IN (${role.map(() => '?').join(',')})`];
     const params = [...role];
     if (req.query.inactive !== '1') where.push('active = 1');
@@ -357,7 +361,7 @@ function staffRoutes(db, auth, config) {
                 u.must_change_password AS mustChangePassword, u.last_login_at AS lastLoginAt,
                 (SELECT COUNT(*) FROM loans l WHERE l.user_id = u.id AND l.returned_at IS NULL) AS openLoans,
                 (SELECT COUNT(*) FROM loans l WHERE l.user_id = u.id AND l.returned_at IS NULL AND l.due_at < ?) AS overdueLoans
-           FROM users u WHERE ${where.join(' AND ')} ORDER BY u.grade, u.section, u.username LIMIT 500`,
+           FROM users u WHERE ${where.join(' AND ')} ORDER BY ${GRADE_SQL_ORDER}, u.section, u.username LIMIT 500`,
         Date.now(), ...params,
       ),
     });
@@ -365,14 +369,15 @@ function staffRoutes(db, auth, config) {
 
   function createUser(actor, input) {
     const role = input.role || 'student';
-    if (!['student', 'staff', 'admin'].includes(role)) fail(400, 'Geçersiz rol.');
-    if (role !== 'student' && actor.role !== 'admin') fail(403, 'Personel hesaplarını yalnızca yönetici oluşturabilir.');
+    if (!['student', 'teacher', 'staff', 'admin'].includes(role)) fail(400, 'Geçersiz rol.');
+    // Öğrenci ve okul personeli hesaplarını görevli de açabilir; panel yetkisi olan hesapları yalnızca yönetici açar.
+    if (!MEMBER_ROLES.includes(role) && actor.role !== 'admin') fail(403, 'Kütüphane personeli hesaplarını yalnızca yönetici oluşturabilir.');
     const username = cleanText(input.username, 60);
     const fullName = cleanText(input.fullName, 120);
     if (!username || !/^[\p{L}\p{N}._-]+$/u.test(username)) fail(400, `Geçersiz kullanıcı adı/okul no: "${username}". Boşluk kullanmayın.`);
     if (!fullName) fail(400, 'Ad soyad gerekli.');
-    const grade = role === 'student' ? String(input.grade || '').replace(/\D/g, '') : null;
-    if (role === 'student' && grade && !GRADES.includes(grade)) fail(400, `Geçersiz sınıf: "${input.grade}". 9, 10, 11 veya 12 olmalı.`);
+    const grade = role === 'student' ? normalizeGrade(input.grade) : null;
+    if (role === 'student' && grade && !GRADES.includes(grade)) fail(400, `Geçersiz sınıf: "${input.grade}". Hazırlık, 9, 10, 11 veya 12 olmalı.`);
     if (db.get('SELECT 1 FROM users WHERE username = ?', username)) fail(409, `"${username}" zaten kayıtlı.`);
     const password = input.password ? validateNewPassword(input.password) : generatePassword();
     const id = Number(db.run(
@@ -392,18 +397,18 @@ function staffRoutes(db, auth, config) {
   router.put('/users/:id', (req, res) => {
     const u = db.get('SELECT * FROM users WHERE id = ?', Number(req.params.id));
     if (!u) fail(404, 'Kullanıcı bulunamadı.');
-    if (u.role !== 'student' && req.user.role !== 'admin') fail(403, 'Personel hesaplarını yalnızca yönetici düzenleyebilir.');
+    if (!MEMBER_ROLES.includes(u.role) && req.user.role !== 'admin') fail(403, 'Kütüphane personeli hesaplarını yalnızca yönetici düzenleyebilir.');
     const body = req.body || {};
     const fullName = body.fullName === undefined ? u.full_name : cleanText(body.fullName, 120);
     if (!fullName) fail(400, 'Ad soyad gerekli.');
-    const grade = body.grade === undefined ? u.grade : (String(body.grade).replace(/\D/g, '') || null);
+    const grade = body.grade === undefined ? u.grade : (normalizeGrade(body.grade) || null);
     if (u.role === 'student' && grade && !GRADES.includes(grade)) fail(400, 'Geçersiz sınıf düzeyi.');
     const active = body.active === undefined ? u.active : (body.active ? 1 : 0);
     if (!active && u.id === req.user.id) fail(400, 'Kendi hesabınızı kapatamazsınız.');
     if (!active && u.role === 'admin' && db.get("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1").n <= 1) fail(400, 'Son yönetici hesabı kapatılamaz.');
     let role = u.role;
     if (body.role !== undefined && body.role !== u.role) {
-      if (req.user.role !== 'admin' || u.role === 'student' || !['staff', 'admin'].includes(body.role)) fail(403, 'Rol değiştirilemez.');
+      if (req.user.role !== 'admin' || MEMBER_ROLES.includes(u.role) || !['staff', 'admin'].includes(body.role)) fail(403, 'Rol değiştirilemez.');
       if (u.role === 'admin' && db.get("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1").n <= 1) fail(400, 'Son yönetici hesabının rolü değiştirilemez.');
       role = body.role;
     }
@@ -425,7 +430,7 @@ function staffRoutes(db, auth, config) {
   router.post('/users/:id/reset-password', (req, res) => {
     const u = db.get('SELECT id, role, username FROM users WHERE id = ?', Number(req.params.id));
     if (!u) fail(404, 'Kullanıcı bulunamadı.');
-    if (u.role !== 'student' && req.user.role !== 'admin') fail(403, 'Personel şifrelerini yalnızca yönetici sıfırlayabilir.');
+    if (!MEMBER_ROLES.includes(u.role) && req.user.role !== 'admin') fail(403, 'Kütüphane personeli şifrelerini yalnızca yönetici sıfırlayabilir.');
     const password = generatePassword();
     db.tx(() => {
       db.run('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?', hashPassword(password), u.id);
@@ -459,19 +464,19 @@ function staffRoutes(db, auth, config) {
       rows.slice(1).forEach((r, i) => {
         const line = i + 2;
         const get = k => (idx[k] >= 0 ? r[idx[k]] || '' : '');
-        // "11-A" veya "11/A" gibi birleşik sınıf yazımı da kabul edilir.
+        // "11-A", "11/A", "Hazırlık-A" gibi birleşik sınıf yazımı da kabul edilir.
         let grade = get('grade');
         let section = get('section');
-        const combined = /^(\d{1,2})\s*[-/ ]\s*([\p{L}])$/u.exec(grade);
-        if (combined && !section) { grade = combined[1]; section = combined[2]; }
+        const combined = splitGradeSection(grade);
+        if (combined && !section) ({ grade, section } = combined);
         const username = cleanText(get('username'), 60);
         try {
           const existing = db.get('SELECT id, role FROM users WHERE username = ?', username);
           if (existing) {
             if (existing.role !== 'student') throw new Error(`"${username}" bir personel hesabı, değiştirilmedi.`);
             const fullName = cleanText(get('fullName'), 120);
-            const g = String(grade).replace(/\D/g, '');
-            if (g && !GRADES.includes(g)) throw new Error(`Geçersiz sınıf: "${grade}".`);
+            const g = normalizeGrade(grade);
+            if (g && !GRADES.includes(g)) throw new Error(`Geçersiz sınıf: "${grade}". Hazırlık, 9, 10, 11 veya 12 olmalı.`);
             db.run(
               'UPDATE users SET full_name = COALESCE(NULLIF(?, \'\'), full_name), grade = COALESCE(NULLIF(?, \'\'), grade), section = COALESCE(NULLIF(?, \'\'), section), active = 1, search_text = ? WHERE id = ?',
               fullName, g, cleanText(section, 4).toLocaleUpperCase('tr'), userSearchText(username, fullName), existing.id,
@@ -487,6 +492,65 @@ function staffRoutes(db, auth, config) {
       audit(db, req.user.id, 'user.imported', 'user', null, { created: created.length, updated: updated.length, errors: errors.length });
     });
     res.json({ created, updated, errors });
+  });
+
+  // ---- Okul kültürü: etkinlikler ----
+  router.get('/events', (req, res) => {
+    const scope = ['upcoming', 'past', 'all'].includes(req.query.scope) ? req.query.scope : 'upcoming';
+    res.json({ categories: events.EVENT_CATEGORIES, items: events.listEvents(db, { scope, limit: 300 }) });
+  });
+
+  router.post('/events', (req, res) => {
+    const e = events.readEventInput(req.body || {});
+    const id = Number(db.run(
+      `INSERT INTO events (title, category, description, location, organizer, starts_at, ends_at, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      e.title, e.category, e.description, e.location, e.organizer, e.startsAt, e.endsAt, req.user.id, Date.now(),
+    ).lastInsertRowid);
+    audit(db, req.user.id, 'event.created', 'event', id, { title: e.title });
+    res.status(201).json({ event: events.getEvent(db, id) });
+  });
+
+  router.put('/events/:id', (req, res) => {
+    const existing = events.getEvent(db, req.params.id);
+    if (!existing) fail(404, 'Etkinlik bulunamadı.');
+    const e = events.readEventInput(req.body || {});
+    db.run(
+      `UPDATE events SET title = ?, category = ?, description = ?, location = ?, organizer = ?, starts_at = ?, ends_at = ?, updated_at = ? WHERE id = ?`,
+      e.title, e.category, e.description, e.location, e.organizer, e.startsAt, e.endsAt, Date.now(), existing.id,
+    );
+    audit(db, req.user.id, 'event.updated', 'event', existing.id, { title: e.title });
+    res.json({ event: events.getEvent(db, existing.id) });
+  });
+
+  // İptal edilen etkinlik silinmez; öğrenciler listede "İptal edildi" olarak görür.
+  router.post('/events/:id/cancel', (req, res) => {
+    const existing = events.getEvent(db, req.params.id);
+    if (!existing) fail(404, 'Etkinlik bulunamadı.');
+    const cancelled = req.body?.cancelled !== false;
+    db.run('UPDATE events SET status = ?, updated_at = ? WHERE id = ?', cancelled ? 'cancelled' : 'scheduled', Date.now(), existing.id);
+    audit(db, req.user.id, cancelled ? 'event.cancelled' : 'event.restored', 'event', existing.id, { title: existing.title });
+    res.json({ event: events.getEvent(db, existing.id) });
+  });
+
+  router.delete('/events/:id', (req, res) => {
+    const existing = events.getEvent(db, req.params.id);
+    if (!existing) fail(404, 'Etkinlik bulunamadı.');
+    db.run('DELETE FROM events WHERE id = ?', existing.id);
+    audit(db, req.user.id, 'event.deleted', 'event', existing.id, { title: existing.title });
+    res.json({ ok: true });
+  });
+
+  router.get('/events/:id/attendees', (req, res) => {
+    const event = events.getEvent(db, req.params.id);
+    if (!event) fail(404, 'Etkinlik bulunamadı.');
+    const items = db.all(
+      `SELECT u.username, u.full_name AS fullName, u.grade, u.section, u.role, a.created_at AS createdAt
+         FROM event_attendance a JOIN users u ON u.id = a.user_id
+        WHERE a.event_id = ? ORDER BY ${GRADE_SQL_ORDER}, u.section, u.full_name`,
+      event.id,
+    );
+    res.json({ event, items });
   });
 
   // ---- Yorum denetimi ----
@@ -522,12 +586,21 @@ function staffRoutes(db, auth, config) {
     });
   });
 
+  // ---- Raporlar: aktif okurlar ----
+  // ?from=YYYY-MM-DD&to=YYYY-MM-DD&role=all|student|teacher|staff&grade=H|9..12 (varsayılan: son 30 gün, herkes)
+  router.get('/reports/readers', (req, res) => {
+    res.json(readersReport(db, {
+      from: cleanText(req.query.from, 10), to: cleanText(req.query.to, 10),
+      role: cleanText(req.query.role, 10), grade: cleanText(req.query.grade, 2),
+    }));
+  });
+
   // ---- Ayarlar ve yedek (yönetici) ----
   router.get('/settings', (req, res) => res.json(getSettings(db)));
 
   router.put('/settings', adminOnly, (req, res) => {
     const body = req.body || {};
-    const limits = { loanDays: ['loan_days', 1, 120], requestLimit: ['request_limit', 1, 10], holdHours: ['hold_hours', 1, 168] };
+    const limits = { loanDays: ['loan_days', 1, 120], requestLimit: ['request_limit', 1, 10], holdHours: ['hold_hours', 1, 168], loanLimit: ['loan_limit', 1, 20] };
     db.tx(() => {
       for (const [field, [key, min, max]] of Object.entries(limits)) {
         if (body[field] === undefined) continue;

@@ -1,5 +1,5 @@
 'use strict';
-// Öğrenci arayüzü: katalog, ödünç listesi (24 saatlik ayırmalar), Çantam (teslim alınanlar), okuma listeleri, yorum/puan, profil.
+// Öğrenci arayüzü: katalog, ödünç listesi (24 saatlik ayırmalar), Çantam (teslim alınanlar), okuma listeleri, yorum/puan, profil, okul etkinlikleri.
 // Tüm kayıtlar sunucuda tutulur; bu dosya yalnızca ekranı çizer ve API'yi çağırır.
 (function () {
   const PAGE_SIZE = 12;
@@ -13,13 +13,16 @@
     want: new Set(),
     read: new Set(),
     ratings: {},
-    settings: { requestLimit: 3, holdHours: 24 },
+    settings: { requestLimit: 3, holdHours: 24, loanLimit: 3 },
     view: 'discover',
     query: '',
     genre: 'all',
     author: null,
     catalog: { ids: [], total: 0, loading: false, done: false, token: 0 },
     detailId: null,
+    upcomingEvents: [],
+    eventCategories: {},
+    eventFilter: { scope: 'upcoming', category: '' },
   };
 
   const titles = {
@@ -34,6 +37,7 @@
   const catalogPage = document.querySelector('.content');
   const detailPage = $('detailPage');
   const profilePage = $('profilePage');
+  const eventsPage = $('eventsPage');
 
   // ---------- Veri ----------
   function rememberBooks(list) { for (const b of list) state.books.set(b.id, b); }
@@ -86,12 +90,17 @@
   const activeRequestFor = id => activeRequests().find(r => r.bookId === id);
   const loanFor = id => state.loans.find(l => l.bookId === id);
   const limitFull = () => activeRequests().length >= state.settings.requestLimit;
+  // Çantamdaki kitaplar + bekleyen istekler, aynı anda ödünç alınabilecek kitap sınırını aşamaz.
+  const bagFull = () => state.loans.length + activeRequests().length >= state.settings.loanLimit;
+
+  // Öğrenci dışındaki hesaplar (okul personeli, görevli, yönetici) da katalogdan kendi adına ödünç isteyebilir.
+  const ROLE_LABELS = { teacher: 'Okul personeli', staff: 'Kütüphane görevlisi', admin: 'Yönetici' };
 
   function profileClassLabel() {
     const u = state.user;
     if (!u) return '';
-    if (u.role !== 'student') return u.role === 'admin' ? 'Yönetici' : 'Kütüphane görevlisi';
-    return `${u.grade ? `${u.grade}. sınıf` : 'Öğrenci'}${u.section ? ` · ${u.section} şubesi` : ''} · Öğrenci`;
+    if (u.role !== 'student') return ROLE_LABELS[u.role] || '';
+    return `${u.grade ? gradeLong(u.grade) : 'Öğrenci'}${u.section ? ` · ${u.section} şubesi` : ''} · Öğrenci`;
   }
 
   function updateProfileSummary() {
@@ -130,8 +139,8 @@
   function borrowButton(b, extraClass = '') {
     const requested = activeRequestFor(b.id);
     const loan = loanFor(b.id);
-    const blocked = b.available === 0 || Boolean(requested) || Boolean(loan) || limitFull();
-    const label = requested ? 'Listende' : loan ? 'Zaten sende' : limitFull() ? `Liste dolu (${state.settings.requestLimit}/${state.settings.requestLimit})` : b.available === 0 ? 'Uygun kopya yok' : 'Ödünç iste';
+    const blocked = b.available === 0 || Boolean(requested) || Boolean(loan) || limitFull() || bagFull();
+    const label = requested ? 'Listende' : loan ? 'Zaten sende' : limitFull() ? `Liste dolu (${state.settings.requestLimit}/${state.settings.requestLimit})` : bagFull() ? `Ödünç sınırı (${state.settings.loanLimit}/${state.settings.loanLimit})` : b.available === 0 ? 'Uygun kopya yok' : 'Ödünç iste';
     return `<button class="borrow-btn ${extraClass} ${blocked ? 'blocked' : ''}" data-action="borrow" data-id="${b.id}" aria-disabled="${blocked}">${label}</button>`;
   }
 
@@ -191,23 +200,26 @@
   // ---------- Çizim ----------
   function render() {
     const [crumb, title, eyebrow] = state.view === 'author' ? [state.author, `${state.author} kitapları`, 'YAZARIN KİTAPLARI'] : titles[state.view];
-    $('crumb').textContent = !profilePage.hidden ? 'Profilim' : detailPage.hidden ? crumb : 'Kitap ayrıntısı';
+    $('crumb').textContent = !eventsPage.hidden ? 'Etkinlikler' : !profilePage.hidden ? 'Profilim' : detailPage.hidden ? crumb : 'Kitap ayrıntısı';
     $('pageTitle').textContent = title;
     $('listEyebrow').textContent = eyebrow;
     $('hero').hidden = state.view !== 'discover';
-    document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === state.view));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', eventsPage.hidden ? n.dataset.view === state.view : n.dataset.page === 'events'));
+    $('nextEvent').hidden = state.view !== 'discover' || !state.upcomingEvents.some(e => e.status !== 'cancelled' && !e.past);
     $('requestCount').textContent = activeRequests().length;
     $('bagCount').textContent = state.loans.length;
 
     const limit = state.settings.requestLimit;
     const activeCount = activeRequests().length;
     const notice = $('viewNotice');
-    notice.hidden = !(['requests', 'bag'].includes(state.view) || (state.view === 'discover' && limitFull()));
+    const loanLimit = state.settings.loanLimit;
+    notice.hidden = !(['requests', 'bag'].includes(state.view) || (state.view === 'discover' && (limitFull() || bagFull())));
     notice.textContent = state.view === 'requests'
       ? `Ödünç isteği oluşturduğunda kitap ${state.settings.holdHours} saat senin için ayrılır. Süre dolmadan kütüphaneden teslim alıp görevliye onaylat. Ödünç listende ${activeCount}/${limit} kitap var.`
       : state.view === 'bag'
-        ? 'Kitabı teslim aldığında görevli ödünç kaydını onaylar. Son teslim tarihi ve gecikme uyarısı burada görünür.'
-        : limitFull() ? `Ödünç listen ${limit}/${limit} kitapla dolu. Yeni istek eklemek için Ödünç listem bölümünden bir isteği iptal et.` : '';
+        ? `Kitabı teslim aldığında görevli ödünç kaydını onaylar. Son teslim tarihi ve gecikme uyarısı burada görünür. Çantanda ${state.loans.length}/${loanLimit} kitap var; aynı anda en fazla ${loanLimit} kitap ödünç alabilirsin (bekleyen istekler dahil).`
+        : limitFull() ? `Ödünç listen ${limit}/${limit} kitapla dolu. Yeni istek eklemek için Ödünç listem bölümünden bir isteği iptal et.`
+          : bagFull() ? `Aynı anda en fazla ${loanLimit} kitap ödünç alabilirsin (Çantam ve bekleyen istekler dahil). Yeni istek için önce bir kitabı iade et.` : '';
 
     const list = shownBooks();
     const total = isCatalogView() ? state.catalog.total : list.length;
@@ -273,6 +285,10 @@
       if (left < 0) items.push({ id: `overdue-${l.id}`, kind: 'overdue', target: 'bag', title: 'Teslim tarihi geçti', message: `${b.title} kitabını en kısa sürede kütüphaneye teslim et.`, time: l.dueAt, priority: 0 });
       else if (left <= 48 * 3600000) items.push({ id: `due-${l.id}-${l.dueAt}`, kind: 'due', target: 'bag', title: 'Teslim tarihi yaklaşıyor', message: `${b.title} için son teslim tarihi ${formatDate(l.dueAt)}.`, time: l.dueAt, priority: 3 });
     }
+    for (const e of state.upcomingEvents.filter(x => x.attending && !x.past)) {
+      if (e.status === 'cancelled') items.push({ id: `event-cancel-${e.id}`, kind: 'urgent', target: 'events', title: 'Etkinlik iptal edildi', message: `Katılacağını belirttiğin “${e.title}” iptal edildi.`, time: e.startsAt, priority: 2 });
+      else if (e.startsAt - now <= 24 * 3600000) items.push({ id: `event-soon-${e.id}-${e.startsAt}`, kind: 'event', target: 'events', title: 'Etkinlik yaklaşıyor', message: `${e.title}: ${eventWhenShort(e)}${e.location ? `, ${e.location}` : ''}.`, time: e.startsAt, priority: 3 });
+    }
     return items.sort((a, b) => a.priority - b.priority || a.time - b.time);
   }
 
@@ -285,26 +301,45 @@
     $('notificationToggle').setAttribute('aria-label', unread.length ? `Bildirimler, ${unread.length} okunmamış` : 'Bildirimler');
     $('notificationSummary').textContent = unread.length ? `${unread.length} okunmamış bildirim` : 'Güncel uyarılar';
     $('markNotificationsRead').hidden = unread.length === 0;
-    const icon = k => (k === 'overdue' ? '!' : k === 'due' ? '↩' : '◷');
+    const icon = k => (k === 'overdue' ? '!' : k === 'due' ? '↩' : k === 'event' ? '✦' : '◷');
     $('notificationList').innerHTML = items.length
       ? items.map(i => `<button type="button" class="notification-item ${seenNotifications.has(i.id) ? 'read' : 'unread'} ${i.kind}" data-notification-id="${esc(i.id)}" data-notification-target="${i.target}"><span class="notification-item-icon" aria-hidden="true">${icon(i.kind)}</span><span class="notification-item-copy"><b>${esc(i.title)}</b><small>${esc(i.message)}</small></span>${seenNotifications.has(i.id) ? '' : '<i aria-label="Okunmadı"></i>'}</button>`).join('')
       : '<p class="notification-empty">Şu anda hatırlatma yok.</p>';
   }
 
   // ---------- Gezinme ----------
-  function showCatalog() { profilePage.hidden = true; detailPage.hidden = true; catalogPage.hidden = false; }
+  function showCatalog() { profilePage.hidden = true; detailPage.hidden = true; eventsPage.hidden = true; catalogPage.hidden = false; }
 
-  function switchView(view, { author } = {}) {
+  function switchView(view, { author, toTop = false } = {}) {
     showCatalog();
     state.view = view;
     state.genre = 'all';
     $('genreFilter').value = 'all';
     if (view === 'author') { state.author = author; state.query = ''; $('searchInput').value = ''; }
     if (isCatalogView()) { render(); loadCatalogPage(true); } else render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (toTop) window.scrollTo({ top: 0, behavior: 'smooth' });
+    else requestAnimationFrame(scrollToList);
   }
 
-  document.querySelectorAll('.nav-item').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+  // Menüdeki her bölüm (Kitapları keşfet, Ödünç listem, Çantam, listeler, Etkinlikler) kendi başlığına kayar.
+  // Odak da başlığa taşınır: klavyeyle gezen veya ekran okuyucu kullanan öğrenci yeni bölümün başından devam eder.
+  function scrollToSection(block, heading) {
+    block.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: true });
+  }
+  const scrollToList = () => scrollToSection(document.querySelector('.content .section-heading'), $('pageTitle'));
+
+  // Logo ve site adı: ana sayfaya (Keşfet, aramasız, en üst) döner.
+  function goHome() {
+    closeProfileMenu();
+    state.query = '';
+    $('searchInput').value = '';
+    switchView('discover', { toTop: true });
+  }
+  document.querySelector('.sidebar .brand').addEventListener('click', e => { e.preventDefault(); goHome(); });
+
+  document.querySelectorAll('.nav-item[data-view]').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
   document.querySelectorAll('[data-profile-view]').forEach(btn => btn.addEventListener('click', () => { closeProfileMenu(); switchView(btn.dataset.profileView); }));
 
   let searchTimer;
@@ -318,7 +353,7 @@
     state.genre = e.target.value;
     if (isCatalogView()) loadCatalogPage(true); else render();
   });
-  $('exploreBtn').addEventListener('click', () => $('searchInput').focus());
+  $('exploreBtn').addEventListener('click', scrollToList);
 
   // ---------- Kitap eylemleri ----------
   async function handleBookAction(btn) {
@@ -342,7 +377,9 @@
         if (btn.getAttribute('aria-disabled') === 'true') {
           if (activeRequestFor(id)) { notify('Bu kitap zaten ödünç listende.'); return switchView('requests'); }
           if (loanFor(id)) { notify('Bu kitap şu anda Çantamda.'); return switchView('bag'); }
-          return notify(limitFull() ? `Ödünç listen ${state.settings.requestLimit}/${state.settings.requestLimit} dolu. Önce bir isteği iptal et.` : 'Bu kitaptan şu an uygun kopya yok.');
+          if (limitFull()) return notify(`Ödünç listen ${state.settings.requestLimit}/${state.settings.requestLimit} dolu. Önce bir isteği iptal et.`);
+          if (bagFull()) return notify(`Aynı anda en fazla ${state.settings.loanLimit} kitap ödünç alabilirsin. Yeni istek için önce bir kitabı iade et.`);
+          return notify('Bu kitaptan şu an uygun kopya yok.');
         }
         btn.disabled = true;
         await api.post('requests', { bookId: id });
@@ -412,6 +449,7 @@
       state.detailId = id;
       catalogPage.hidden = true;
       profilePage.hidden = true;
+      eventsPage.hidden = true;
       detailPage.hidden = false;
       $('detailBody').innerHTML = '';
       renderDetail();
@@ -463,7 +501,8 @@
     closeNotificationPanel();
     state.query = '';
     $('searchInput').value = '';
-    switchView(item.dataset.notificationTarget);
+    if (item.dataset.notificationTarget === 'events') openEventsPage();
+    else switchView(item.dataset.notificationTarget);
   });
 
   const helpDialog = $('helpDialog');
@@ -483,11 +522,146 @@
   });
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $('searchShortcut').textContent = '⌘ K';
 
+  // ---------- Okul kültürü: etkinlikler ----------
+  const evDay = new Intl.DateTimeFormat('tr-TR', { day: 'numeric' });
+  const evMonth = new Intl.DateTimeFormat('tr-TR', { month: 'short' });
+  const evWeekday = new Intl.DateTimeFormat('tr-TR', { weekday: 'long' });
+  const evMonthYear = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' });
+  const evTime = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  const sameDay = (a, b) => toDateInput(a) === toDateInput(b);
+
+  function eventTimeText(e) {
+    let text = `${evWeekday.format(new Date(e.startsAt))} · ${evTime.format(new Date(e.startsAt))}`;
+    if (e.endsAt) text += sameDay(e.startsAt, e.endsAt) ? `–${evTime.format(new Date(e.endsAt))}` : ` – ${formatDateTime(e.endsAt)}`;
+    return text;
+  }
+  function eventWhenShort(e) {
+    const now = Date.now();
+    if (e.startsAt <= now) return 'Şu an devam ediyor';
+    if (sameDay(e.startsAt, now)) return `Bugün ${evTime.format(new Date(e.startsAt))}`;
+    if (sameDay(e.startsAt, now + 86400000)) return `Yarın ${evTime.format(new Date(e.startsAt))}`;
+    return `${formatDate(e.startsAt)} · ${evTime.format(new Date(e.startsAt))}`;
+  }
+
+  async function loadUpcomingEvents() {
+    const data = await api.get('events?scope=upcoming');
+    state.upcomingEvents = data.items;
+    state.eventCategories = data.categories;
+  }
+
+  function attendButton(e) {
+    if (e.status === 'cancelled' || e.past) return '';
+    return `<button type="button" class="attend-btn ${e.attending ? 'on' : ''}" data-attend="${e.id}" aria-pressed="${e.attending}">${e.attending ? '✓ Katılıyorum' : '+ Katılacağım'}</button>`;
+  }
+
+  function eventCard(e) {
+    const start = new Date(e.startsAt);
+    const live = !e.past && e.startsAt <= Date.now() && e.status !== 'cancelled';
+    const badge = e.status === 'cancelled' ? '<span class="event-badge cancelled">İptal edildi</span>'
+      : live ? '<span class="event-badge live">Devam ediyor</span>' : '';
+    const count = e.attendCount ? `${e.attendCount} kişi ${e.past ? 'katıldı' : 'katılıyor'}` : (e.past || e.status === 'cancelled' ? '' : 'İlk katılan sen ol');
+    return `<article class="event-card cat-${esc(e.category)} ${e.status === 'cancelled' ? 'is-cancelled' : ''} ${e.past ? 'is-past' : ''}">
+      <div class="event-date" aria-hidden="true"><b>${evDay.format(start)}</b><span>${evMonth.format(start)}</span></div>
+      <div class="event-body">
+        <div class="event-meta"><span class="event-cat">${esc(e.categoryLabel)}</span>${badge}</div>
+        <h3>${esc(e.title)}</h3>
+        <p class="event-when"><span class="sr-only">${formatDate(e.startsAt)}, </span>${esc(eventTimeText(e))}${e.location ? ` · ${esc(e.location)}` : ''}</p>
+        ${e.organizer ? `<p class="event-organizer">Düzenleyen: ${esc(e.organizer)}</p>` : ''}
+        ${e.description ? `<p class="event-desc">${esc(e.description)}</p>` : ''}
+      </div>
+      <div class="event-side">${attendButton(e)}${count ? `<small>${count}</small>` : ''}</div>
+    </article>`;
+  }
+
+  async function renderEvents({ silent = false } = {}) {
+    const list = $('eventList');
+    const { scope, category } = state.eventFilter;
+    if (!silent) list.innerHTML = '<div class="load-more-indicator" role="status"><span class="loading-spinner" aria-hidden="true"></span><span>Etkinlikler yükleniyor…</span></div>';
+    try {
+      const data = await api.get(`events?scope=${scope}${category ? `&category=${encodeURIComponent(category)}` : ''}`);
+      state.eventCategories = data.categories;
+      if (scope === 'upcoming' && !category) { state.upcomingEvents = data.items; renderEventExtras(); }
+      fillCategoryFilter();
+      if (!data.items.length) {
+        list.innerHTML = `<div class="empty-state">${scope === 'past' ? 'Henüz geçmiş etkinlik kaydı yok.' : category ? 'Bu türde yaklaşan etkinlik yok.' : 'Şu an planlanmış bir etkinlik yok. Yakında burada olacak!'}</div>`;
+        return;
+      }
+      let lastMonth = '';
+      list.innerHTML = data.items.map(e => {
+        const month = evMonthYear.format(new Date(e.startsAt));
+        const head = month !== lastMonth ? `<h2 class="event-month">${esc(month)}</h2>` : '';
+        lastMonth = month;
+        return head + eventCard(e);
+      }).join('');
+    } catch (err) {
+      list.innerHTML = `<div class="empty-state">${esc(err.message)}</div>`;
+    }
+  }
+
+  function fillCategoryFilter() {
+    const sel = $('eventCategory');
+    if (sel.options.length > 1) return;
+    sel.insertAdjacentHTML('beforeend', Object.entries(state.eventCategories).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join(''));
+    sel.value = state.eventFilter.category;
+  }
+
+  // Menüdeki sayaç ve Keşfet sayfasındaki "sıradaki etkinlik" şeridi.
+  function renderEventExtras() {
+    const upcoming = state.upcomingEvents.filter(e => e.status !== 'cancelled' && !e.past);
+    $('eventCount').textContent = upcoming.length;
+    $('eventCount').hidden = upcoming.length === 0;
+    const next = upcoming[0];
+    const strip = $('nextEvent');
+    strip.hidden = !next;
+    if (next) strip.innerHTML = `<span class="next-event-icon" aria-hidden="true">✦</span><span class="next-event-copy"><small>SIRADAKİ ETKİNLİK · ${esc(next.categoryLabel.toLocaleUpperCase('tr'))}</small><b>${esc(next.title)}</b><span>${esc(eventWhenShort(next))}${next.location ? ` · ${esc(next.location)}` : ''}</span></span><span class="next-event-more">${upcoming.length > 1 ? `Tüm etkinlikler (${upcoming.length})` : 'Ayrıntılar'} →</span>`;
+  }
+
+  function openEventsPage() {
+    closeProfileMenu();
+    catalogPage.hidden = true;
+    detailPage.hidden = true;
+    profilePage.hidden = true;
+    eventsPage.hidden = false;
+    $('crumb').textContent = 'Etkinlikler';
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === 'events'));
+    renderEvents();
+    requestAnimationFrame(() => scrollToSection(document.querySelector('.events-heading'), document.querySelector('.events-heading h1')));
+  }
+
+  document.querySelectorAll('[data-page="events"], [data-profile-page="events"]').forEach(btn => btn.addEventListener('click', openEventsPage));
+  $('nextEvent').addEventListener('click', openEventsPage);
+  document.querySelectorAll('[data-event-scope]').forEach(tab => tab.addEventListener('click', () => {
+    state.eventFilter.scope = tab.dataset.eventScope;
+    document.querySelectorAll('[data-event-scope]').forEach(t => { t.classList.toggle('active', t === tab); t.setAttribute('aria-selected', String(t === tab)); });
+    renderEvents();
+  }));
+  $('eventCategory').addEventListener('change', e => { state.eventFilter.category = e.target.value; renderEvents(); });
+  $('eventList').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-attend]');
+    if (!btn) return;
+    const id = Number(btn.dataset.attend);
+    const on = btn.getAttribute('aria-pressed') !== 'true';
+    btn.disabled = true;
+    try {
+      const { event } = on ? await api.put(`events/${id}/attend`) : await api.del(`events/${id}/attend`);
+      btn.closest('.event-card').outerHTML = eventCard(event);
+      const i = state.upcomingEvents.findIndex(x => x.id === id);
+      if (i >= 0) state.upcomingEvents[i] = event;
+      renderNotifications();
+      notify(on ? 'Katılımın kaydedildi. Etkinlik yaklaşınca hatırlatacağız.' : 'Katılımın geri alındı.');
+    } catch (err) { notify(err.message, true); btn.disabled = false; }
+  });
+
   // ---------- Profil sayfası ----------
   function setFormStatus(id, message, isError = false) { const el = $(id); el.textContent = message; el.classList.toggle('is-error', isError); }
 
   function openProfilePage() {
     const u = state.user;
+    const isStudent = u.role === 'student';
+    for (const el of document.querySelectorAll('.student-only')) el.hidden = !isStudent;
+    $('profileGrade').disabled = !isStudent;
+    $('profileEyebrow').textContent = isStudent ? 'ÖĞRENCİ HESABI' : `${ROLE_LABELS[u.role] || ''} HESABI`.toLocaleUpperCase('tr');
+    $('profileInfoTitle').textContent = isStudent ? 'Sınıf ve iletişim bilgileri' : 'İletişim bilgileri';
     $('profileGrade').value = u.grade || '9';
     $('profileSection').value = u.section || '';
     $('profileEmail').value = u.email || '';
@@ -498,6 +672,7 @@
     closeProfileMenu();
     catalogPage.hidden = true;
     detailPage.hidden = true;
+    eventsPage.hidden = true;
     profilePage.hidden = false;
     $('crumb').textContent = 'Profilim';
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -534,6 +709,53 @@
   async function loadGenres() {
     const { genres } = await api.get('genres');
     $('genreFilter').innerHTML = '<option value="all">Tüm türler</option>' + genres.map(g => `<option>${esc(g)}</option>`).join('');
+    $('genreFilter').value = genres.includes(state.genre) ? state.genre : 'all';
+  }
+
+  // ---------- Canlı güncelleme ----------
+  // Personel kitap eklediğinde, teslim/iade yaptığında ya da etkinlik duyurduğunda sayfa yenilemeden güncellenir.
+  async function refreshCatalogInPlace() {
+    const cat = state.catalog;
+    // Liste boş olsa da yenilenir: arama henüz sonuç vermemişken eklenen kitap da görünmeli.
+    if (!isCatalogView() || cat.loading) return;
+    const token = cat.token;
+    const params = new URLSearchParams({ offset: '0', limit: String(Math.min(100, Math.max(cat.ids.length, PAGE_SIZE))) });
+    if (state.query) params.set('q', state.query);
+    if (state.genre !== 'all') params.set('genre', state.genre);
+    if (state.view === 'author') params.set('author', state.author);
+    const data = await api.get(`books?${params}`);
+    if (token !== cat.token) return; // bu arada arama değişti
+    rememberBooks(data.items);
+    cat.ids = data.items.map(b => b.id);
+    cat.total = data.total;
+    cat.done = cat.ids.length >= data.total;
+  }
+
+  let detailDeferred = false;
+  async function refreshDetail() {
+    if (detailPage.hidden || !state.detailId) return;
+    try {
+      const data = await api.get(`books/${state.detailId}`);
+      rememberBooks([data.book]);
+      detailReviews = data.reviews;
+    } catch { return; } // kitap arşivlenmiş olabilir; açık sayfa olduğu gibi kalır
+    // Öğrenci yorum yazıyorsa ekran yazdığı yerde bozulmasın; alandan çıkınca güncellenir.
+    if (document.activeElement?.id === 'reviewText') { detailDeferred = true; return; }
+    detailDeferred = false;
+    renderDetail();
+  }
+  detailPage.addEventListener('focusout', () => setTimeout(() => { if (detailDeferred && document.activeElement?.id !== 'reviewText') { detailDeferred = false; renderDetail(); } }, 0));
+
+  async function liveRefresh(topics) {
+    const has = (...names) => topics.has('*') || names.some(n => topics.has(n));
+    const jobs = [];
+    if (has('circulation', 'catalog', 'reviews', 'settings', 'me')) jobs.push(loadState());
+    if (has('circulation', 'catalog', 'reviews')) jobs.push(refreshCatalogInPlace(), refreshDetail());
+    if (has('catalog')) jobs.push(loadGenres());
+    if (has('events')) jobs.push(loadUpcomingEvents().then(renderEventExtras));
+    await Promise.allSettled(jobs);
+    if (has('events') && !eventsPage.hidden) renderEvents({ silent: true });
+    render();
   }
 
   async function start() {
@@ -541,16 +763,18 @@
     state.user = user;
     loadSeen();
     updateProfileSummary();
-    await Promise.all([loadState(), loadGenres()]);
+    await Promise.all([loadState(), loadGenres(), loadUpcomingEvents().catch(() => {})]);
+    renderEventExtras();
     render();
     loadCatalogPage(true);
+    subscribeLive(liveRefresh);
   }
 
   // Geri sayımlar her dakika güncellenir; durum (ör. görevli teslimi onayladıysa) 2 dakikada bir sunucudan yenilenir.
   setInterval(() => { if (!document.hidden) render(); }, 60 * 1000);
   setInterval(async () => {
     if (document.hidden || !state.user) return;
-    try { await loadState(); render(); } catch { /* bağlantı geçici olarak kopmuş olabilir */ }
+    try { await Promise.all([loadState(), loadUpcomingEvents()]); renderEventExtras(); render(); } catch { /* bağlantı geçici olarak kopmuş olabilir */ }
   }, 2 * 60 * 1000);
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || !state.user) return;
