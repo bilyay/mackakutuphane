@@ -9,13 +9,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=4" />
-  <link rel="stylesheet" href="css/panel.css?v=1" />
+  <link rel="stylesheet" href="css/styles.css?v=5" />
+  <link rel="stylesheet" href="css/panel.css?v=2" />
 </head>
-<body>
-  <aside class="sidebar">
+<body class="staff-page">
+  <aside class="sidebar" id="staffSidebar">
     <a class="brand" href="#ozet"><img class="brand-logo" src="images/okul_logosu.jpg" alt="Okul logosu" /><span>maçka<span class="brand-light"> kütüphane</span></span></a>
-    <div class="staff-badge">PERSONEL PANELİ</div>
     <div class="side-label">İŞLEMLER</div>
     <nav class="nav-list staff-nav" aria-label="Personel menüsü">
       <a class="nav-item" href="#ozet" data-section="ozet"><span class="nav-icon">◫</span> Özet</a>
@@ -28,10 +27,13 @@
       <a class="nav-item" href="#ayarlar" data-section="ayarlar"><span class="nav-icon">⚙</span> Ayarlar</a>
     </nav>
     <a class="sidebar-bottom" href="index.html"><span class="help-icon" aria-hidden="true">⌕</span><span class="help-copy"><b>Öğrenci görünümü</b><small>Kataloğu öğrenci gibi gör</small></span><span class="arrow" aria-hidden="true">↗</span></a>
+    <div class="drawer-actions"><button type="button" class="btn btn-ghost btn-small" data-proxy="changePasswordBtn">Şifremi değiştir</button><button type="button" class="btn btn-ghost btn-small" data-proxy="logoutBtn">Çıkış</button></div>
   </aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
 
   <main class="main-area">
     <header class="topbar">
+      <button type="button" class="menu-toggle" id="menuToggle" aria-label="Menüyü aç" aria-controls="staffSidebar" aria-expanded="false"><span></span><span></span><span></span></button>
       <div class="breadcrumb">Personel paneli <span>/</span> <b id="crumb">Özet</b></div>
       <div class="topbar-actions">
         <div class="user-chip"><span class="avatar" id="userAvatar"></span><span class="profile-copy"><b id="userName"></b><small id="userRole"></small></span></div>
@@ -161,6 +163,6 @@
   <dialog class="panel-dialog" id="panelDialog"><button type="button" class="dialog-close" data-close aria-label="Kapat">×</button><div id="dialogBody"></div></dialog>
   <div class="toast" id="toast" role="status"></div>
   <script src="js/api.js?v=2"></script>
-  <script src="js/personel.js?v=1"></script>
+  <script src="js/personel.js?v=2"></script>
 </body>
 </html>

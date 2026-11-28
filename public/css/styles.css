@@ -102,3 +102,7 @@ body{font-size:15px}
 .profile-menu-divider{height:1px;margin:8px 4px;background:var(--line)}
 .detail-meta{font-size:12px;color:#7d857b;margin:0 0 10px}
 .want-status{padding-top:7px;color:#ad5f55;font-size:9px}
+.staff-return[hidden]{display:none!important}
+.sidebar-bottom.staff-return{text-decoration:none;color:inherit}
+.sidebar-bottom.staff-return+.sidebar-bottom{margin-top:0}
+a.profile-menu-item{text-decoration:none;box-sizing:border-box}

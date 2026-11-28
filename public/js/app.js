@@ -102,6 +102,8 @@
     $('profileMenuName').textContent = u.fullName;
     $('profileSubline').textContent = profileClassLabel();
     $('profileMenuSubline').textContent = profileClassLabel();
+    const isStaff = u.role === 'staff' || u.role === 'admin';
+    for (const el of document.querySelectorAll('.staff-return')) el.hidden = !isStaff;
   }
 
   function shownBooks() {

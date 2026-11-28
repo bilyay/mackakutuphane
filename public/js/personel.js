@@ -56,6 +56,25 @@
   }
   window.addEventListener('hashchange', () => showSection(location.hash.slice(1)));
 
+  // Dar ekranlarda kenar menüsü soldan açılan çekmece olur.
+  const menuToggle = $('menuToggle');
+  const sidebarBackdrop = $('sidebarBackdrop');
+  function setMenu(open) {
+    document.body.classList.toggle('menu-open', open);
+    sidebarBackdrop.hidden = !open;
+    menuToggle.setAttribute('aria-expanded', String(open));
+    menuToggle.setAttribute('aria-label', open ? 'Menüyü kapat' : 'Menüyü aç');
+  }
+  menuToggle.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+  sidebarBackdrop.addEventListener('click', () => setMenu(false));
+  $('staffSidebar').addEventListener('click', e => {
+    const proxy = e.target.closest('[data-proxy]');
+    if (proxy) $(proxy.dataset.proxy).click();
+    if (proxy || e.target.closest('a')) setMenu(false);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false); });
+  window.matchMedia('(min-width:621px)').addEventListener('change', e => { if (e.matches) setMenu(false); });
+
   // ---------- Özet ----------
   async function loadSummary() {
     const s = await run(() => api.get('staff/summary'));
